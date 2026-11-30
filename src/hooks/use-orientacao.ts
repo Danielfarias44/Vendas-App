@@ -1,10 +1,10 @@
-// Responsividade de rotação de tela.
-// TODO:
-// - Usar useWindowDimensions() para saber se está em retrato ou paisagem.
-// - Retornar número de colunas da grade (ex.: 2 em retrato, 4 em paisagem).
-// - IMPORTANTE: trocar "orientation": "portrait" para "default" no app.json,
-//   senão a tela não gira.
+import { useWindowDimensions } from 'react-native';
 
 export function useOrientacao() {
-  return { paisagem: false, colunas: 2, largura: 0 };
+  const { width: largura, height: altura } = useWindowDimensions();
+  const paisagem = largura > altura;
+  const telaLarga = largura >= 768;
+  const larguraConteudo = Math.min(largura, 1440);
+  const colunas = largura >= 1200 ? 4 : largura >= 768 ? 3 : largura >= 360 ? 2 : 1;
+  return { paisagem, telaLarga, colunas, largura, larguraConteudo };
 }
