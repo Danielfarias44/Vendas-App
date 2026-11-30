@@ -1,4 +1,3 @@
-// Favoritos do usuário. Usado na tela de detalhe e no perfil.
 import { obterBanco } from '@/database/db';
 import type { Produto } from '@/types/produto';
 
@@ -17,7 +16,7 @@ export async function listarFavoritos(): Promise<Produto[]> {
 }
 
 export async function alternarFavorito(produto: Produto): Promise<boolean> {
-  // retorna true se ficou favoritado
+  // retorna true se vc favoritou o produto
   try {
     const banco = obterBanco();
     const favorito = await banco.getFirstAsync<{ produto_id: number }>(
