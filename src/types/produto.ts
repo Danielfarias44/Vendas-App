@@ -13,3 +13,9 @@ export type Produto = {
   avaliacao?: number;
 };
 
+export type PaginaProdutos = {
+  produtos: Produto[];
+  total: number;
+  temMais: boolean;
+};
+
