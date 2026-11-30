@@ -1,9 +1,7 @@
-// Endpoints de produtos. Converte o formato da API para o tipo Produto.
 import type { PaginaProdutos, Produto } from '@/types/produto';
 import { get } from './client';
 import { ApiError } from './erros';
 
-// Formato bruto retornado pela DummyJSON
 interface DummyProdutoDTO {
   id: number;
   title: string;
@@ -22,12 +20,31 @@ interface DummyListaProdutosDTO {
   limit: number;
 }
 
+const CATEGORIAS_DE_MODA = new Set([
+  'mens-shirts',
+  'mens-shoes',
+  'mens-watches',
+  'sunglasses',
+  'tops',
+  'womens-bags',
+  'womens-dresses',
+  'womens-jewellery',
+  'womens-shoes',
+  'womens-watches',
+]);
+
+const FATOR_PRECO_BRECHO = 0.6;
+
+function filtrarModa(produtos: Produto[]): Produto[] {
+  return produtos.filter((produto) => CATEGORIAS_DE_MODA.has(produto.categoria));
+}
+
 function converterProduto(dto: DummyProdutoDTO): Produto {
   return {
     id: dto.id,
     titulo: dto.title,
     descricao: dto.description,
-    preco: dto.price,
+    preco: Math.round(dto.price * FATOR_PRECO_BRECHO * 100) / 100,
     categoria: dto.category,
     thumbnail: dto.thumbnail,
     imagens: dto.images ?? [],
@@ -35,25 +52,28 @@ function converterProduto(dto: DummyProdutoDTO): Produto {
   };
 }
 
-// 1. Listagem paginada (usada no lazy loading / scroll infinito da tela inicial)
 export async function listarProdutos(pagina: number, porPagina = 20): Promise<PaginaProdutos> {
   const paginaSegura = Math.max(1, Math.floor(pagina));
   const skip = (paginaSegura - 1) * porPagina;
 
-  const dados = await get<DummyListaProdutosDTO>(
-    `/products?limit=${porPagina}&skip=${skip}`,
-  );
-
-  const produtos = dados.products.map(converterProduto);
+  const categoriasApi = await get<string[]>('/products/category-list');
+  const categorias = categoriasApi.filter((categoria) => CATEGORIAS_DE_MODA.has(categoria));
+  const listas = await Promise.all(categorias.map(async (categoria) => {
+    const resultado = await get<DummyListaProdutosDTO>(
+      `/products/category/${encodeURIComponent(categoria)}?limit=100`,
+    );
+    return resultado.products.map(converterProduto);
+  }));
+  const catalogo = listas.flat();
+  const produtos = catalogo.slice(skip, skip + porPagina);
 
   return {
     produtos,
-    total: dados.total,
-    temMais: skip + produtos.length < dados.total,
+    total: catalogo.length,
+    temMais: skip + produtos.length < catalogo.length,
   };
 }
 
-// 2. Detalhes de um produto específico
 export async function buscarProduto(id: number): Promise<Produto> {
   if (!Number.isFinite(id) || id <= 0) {
     throw new ApiError('ID de produto inválido.', 400, 'VALIDACAO');
@@ -61,7 +81,11 @@ export async function buscarProduto(id: number): Promise<Produto> {
 
   try {
     const dto = await get<DummyProdutoDTO>(`/products/${id}`);
-    return converterProduto(dto);
+    const produto = converterProduto(dto);
+    if (!CATEGORIAS_DE_MODA.has(produto.categoria)) {
+      throw new ApiError('Produto não encontrado no catálogo de moda.', 404, 'HTTP');
+    }
+    return produto;
   } catch (erro) {
     if (erro instanceof ApiError && erro.status === 404) {
       throw new ApiError('Produto não encontrado.', 404, 'HTTP');
@@ -70,7 +94,6 @@ export async function buscarProduto(id: number): Promise<Produto> {
   }
 }
 
-// 3. Busca por termo (barra de busca)
 export async function buscarProdutos(termo: string): Promise<Produto[]> {
   const termoLimpo = termo.trim();
   if (!termoLimpo) {
@@ -81,15 +104,13 @@ export async function buscarProdutos(termo: string): Promise<Produto[]> {
     `/products/search?q=${encodeURIComponent(termoLimpo)}`,
   );
 
-  return dados.products.map(converterProduto);
+  return filtrarModa(dados.products.map(converterProduto));
 }
 
-// 4. Lista de categorias para o filtro da tela inicial
 export async function listarCategorias(): Promise<string[]> {
   return get<string[]>('/products/category-list');
 }
 
-// 5. Produtos filtrados por categoria selecionada
 export async function listarProdutosPorCategoria(categoria: string): Promise<Produto[]> {
   const slug = categoria.trim();
   if (!slug) {
@@ -100,5 +121,5 @@ export async function listarProdutosPorCategoria(categoria: string): Promise<Pro
     `/products/category/${encodeURIComponent(slug)}`,
   );
 
-  return dados.products.map(converterProduto);
+  return filtrarModa(dados.products.map(converterProduto));
 }

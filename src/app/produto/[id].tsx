@@ -2,15 +2,19 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ImagemProduto } from '@/components/imagem-produto';
+import { EstadoCarregando } from '@/components/estado-carregando';
+import { EstadoErro } from '@/components/estado-erro';
 import { Cores, Fontes } from '@/constants/tema';
-import { produtosDemo } from '@/data/produtos-demo';
 import { useOrientacao } from '@/hooks/use-orientacao';
+import { useProduto } from '@/hooks/use-produto';
 
 export default function DetalheProduto() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const produto = produtosDemo.find((produto) => produto.id === Number(id));
+  const { produto, carregando, erro, tentarNovamente } = useProduto(Number(id));
   const { telaLarga, largura } = useOrientacao();
 
+  if (carregando) return <EstadoCarregando />;
+  if (erro) return <View style={estilos.naoEncontrado}><EstadoErro mensagem={erro} onTentarNovamente={() => void tentarNovamente()} /><Link href="/(tabs)" style={estilos.voltar}>Voltar ao acervo</Link></View>;
   if (!produto) return <View style={estilos.naoEncontrado}><Text accessibilityRole="header" style={estilos.titulo}>Peça não encontrada</Text><Link href="/(tabs)" style={estilos.voltar}>Voltar ao acervo</Link></View>;
 
   const imagem = Math.max(0, Math.min(telaLarga ? (largura - 72) * 0.44 : largura - 40, 520));

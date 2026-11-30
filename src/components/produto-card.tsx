@@ -9,15 +9,20 @@ import type { Produto } from '@/types/produto';
 type Propriedades = { produto: Produto; largura: number; destaque?: boolean };
 
 function ProdutoCardBase({ produto, largura, destaque = false }: Propriedades) {
-  const rotulo = `${produto.titulo}, ${formatarPreco(produto.preco)}, tamanho ${produto.tamanho}, ${produto.estado}, peça única`;
+  const detalhesAcessiveis = [
+    produto.marca,
+    produto.tamanho ? `tamanho ${produto.tamanho}` : undefined,
+    produto.estado,
+  ].filter((detalhe): detalhe is string => Boolean(detalhe));
+  const rotulo = [produto.titulo, formatarPreco(produto.preco), ...detalhesAcessiveis].join(', ');
 
   return (
     <Link href={{ pathname: '/produto/[id]', params: { id: String(produto.id) } }} asChild>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={rotulo}
-        accessibilityHint="Abre os detalhes desta peça única"
-        style={({ pressed }) => [estilos.card, { width: largura }, pressed && estilos.pressionado]}
+        accessibilityHint="Abre os detalhes do produto"
+        style={StyleSheet.flatten([estilos.card, { width: largura, minHeight: 44 }])}
       >
         <View style={estilos.fotoWrap}>
           <ImagemProduto uri={produto.thumbnail} tamanho={largura} altura={Math.round(largura * 1.22)} accessibilityLabel={`Foto de ${produto.titulo}`} />
@@ -51,5 +56,4 @@ const estilos = StyleSheet.create({
   tituloDestaque: { fontFamily: Fontes.textoSemibold },
   detalhe: { minHeight: 38, marginTop: 3, color: Cores.textoSecundario, fontFamily: Fontes.texto, fontSize: 13, lineHeight: 18 },
   preco: { marginTop: 5, color: Cores.floresta, fontFamily: Fontes.textoSemibold, fontSize: 17, lineHeight: 24 },
-  pressionado: { opacity: 0.78 },
 });

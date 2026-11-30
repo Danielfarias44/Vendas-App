@@ -21,7 +21,7 @@ export function CategoriasHome() {
         <View style={[estilos.lista, duasColunas && estilos.listaAmpla]}>
           {categorias.map(([titulo, slug, descricao]) => (
             <Link key={slug} href={{ pathname: '/categoria/[categoria]', params: { categoria: slug } }} asChild>
-              <Pressable accessibilityRole="link" accessibilityLabel={`${titulo}. ${descricao}`} style={({ pressed }) => [estilos.card, duasColunas && estilos.cardAmplo, pressed && estilos.cardPressionado]}>
+              <Pressable accessibilityRole="link" accessibilityLabel={`${titulo}. ${descricao}`} style={StyleSheet.flatten([estilos.card, duasColunas ? estilos.cardAmplo : undefined])}>
                 <Text style={estilos.nome}>{titulo}</Text>
                 <Text style={estilos.descricao}>{descricao}</Text>
               </Pressable>
@@ -41,7 +41,6 @@ const estilos = StyleSheet.create({
   listaAmpla: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   card: { minHeight: 96, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 16, borderLeftWidth: 3, borderLeftColor: Cores.terracota, backgroundColor: Cores.areia },
   cardAmplo: { width: '48.5%', minHeight: 120 },
-  cardPressionado: { opacity: 0.75 },
   nome: { color: Cores.floresta, fontFamily: Fontes.titulo, fontSize: 22, lineHeight: 28 },
   descricao: { marginTop: 7, color: Cores.carvao, fontFamily: Fontes.texto, fontSize: 14, lineHeight: 20 },
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useRouter } from 'expo-router';
+import { Link } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Cores, Fontes } from '@/constants/tema';
@@ -8,11 +8,8 @@ type Propriedades = { onBuscar: (texto: string) => void };
 
 export function CabecalhoHome({ onBuscar }: Propriedades) {
   const [busca, setBusca] = useState('');
-  const router = useRouter();
-
   const enviarBusca = () => {
-    const termo = busca.trim();
-    if (termo) router.push({ pathname: '/busca', params: { q: termo } });
+    onBuscar(busca.trim());
   };
 
   return (
@@ -39,18 +36,18 @@ export function CabecalhoHome({ onBuscar }: Propriedades) {
             <Text style={estilos.lupa} aria-hidden>⌕</Text>
             <TextInput
               accessibilityLabel="Buscar peças por nome, marca ou história"
-              accessibilityHint="Digite um termo. Envie para abrir a busca completa."
+              accessibilityHint="Digite um termo e envie para buscar no catálogo."
               returnKeyType="search"
-              placeholder="Busque uma peça, marca ou história"
+              placeholder="Buscar peça ou marca"
               placeholderTextColor={Cores.textoSecundario}
               value={busca}
-              onChangeText={(valor) => { setBusca(valor); onBuscar(valor); }}
+              onChangeText={setBusca}
               onSubmitEditing={enviarBusca}
               style={estilos.input}
             />
           </View>
           <Link href="/vender" asChild>
-            <Pressable accessibilityRole="link" style={({ pressed }) => [estilos.vender, pressed && estilos.pressionado]}>
+            <Pressable accessibilityRole="link" style={estilos.vender}>
               <Text style={estilos.venderTexto}>Vender</Text>
             </Pressable>
           </Link>
@@ -77,5 +74,4 @@ const estilos = StyleSheet.create({
   input: { minHeight: 48, flex: 1, paddingVertical: 8, color: Cores.carvao, fontFamily: Fontes.texto, fontSize: 15 },
   vender: { minWidth: 88, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: Cores.floresta },
   venderTexto: { color: Cores.floresta, fontFamily: Fontes.textoSemibold, fontSize: 14 },
-  pressionado: { opacity: 0.7 },
 });
