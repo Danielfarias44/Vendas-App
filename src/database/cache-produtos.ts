@@ -1,5 +1,3 @@
-// Cache dos produtos vindos da API → app funciona offline e abre mais rápido.
-// Usado pelo hook use-produtos.ts.
 import { obterBanco } from '@/database/db';
 import type { Produto } from '@/types/produto';
 
