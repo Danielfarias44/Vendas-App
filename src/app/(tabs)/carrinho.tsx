@@ -1,12 +1,11 @@
 // Carrinho: lista de itens (useCarrinho), total e botão "Continuar para pagamento" → /checkout.
-// Usa: ErrorBoundary (erro de renderização), EstadoCarregando, EstadoErro e BarraBusca (filtra itens do carrinho).
-// Visual: Reveste (verde profundo + bege, títulos serifados).
+// Segue o padrão da TelaPlanejada: tokens de @/constants/tema, etiqueta + título (header), conteúdo limitado e centralizado.
+// Usa: EstadoCarregando, EstadoErro e BarraBusca (filtra itens do carrinho).
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
   Alert,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,30 +16,19 @@ import {
 } from "react-native";
 
 import { BarraBusca } from "@/components/barra-busca";
-import { ErrorBoundary } from "@/components/error-boundary";
 import { EstadoCarregando } from "@/components/estado-carregando";
 import { EstadoErro } from "@/components/estado-erro";
+import { Cores, Fontes } from "@/constants/tema";
 import { useCarrinho } from "@/context/carrinho-context";
 
-/* ------------------------------------------------------------------ */
-/* Tokens                                                              */
-/* ------------------------------------------------------------------ */
-const COR = {
-  fundo: "#F7F5F0",
-  painel: "#E8E3D6",
-  verde: "#243B2F",
-  texto: "#243B2F",
-  mudo: "#6B7068",
-  linha: "#DDD8CB",
-  branco: "#FBFAF6",
+// TODO(tema): estes tokens eu ainda não vi em Cores (tema.ts). Trocar pelos nomes reais, ou adicionar lá.
+const Extra = {
+  painel: "#E8E3D6", // bege do resumo do pedido
+  linha: "#DDD8CB", // bordas
+  mudo: "#6B7068", // texto secundário
+  branco: "#FBFAF6", // fundo de campos
   erro: "#9A3B2E",
 };
-
-const SERIF = Platform.select({
-  ios: "Georgia",
-  android: "serif",
-  default: "Georgia, serif",
-});
 
 // TODO(frete): trocar por cálculo real a partir do CEP do usuário.
 const FRETE_PADRAO = 18.9;
@@ -59,17 +47,14 @@ const brl = (valor: number) =>
     .replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 
 /* ------------------------------------------------------------------ */
-/* Tela (exportada): protegida por ErrorBoundary                       */
+/* Tela                                                                */
 /* ------------------------------------------------------------------ */
 export default function TelaCarrinho() {
-  return (
-    <ErrorBoundary>
-      <ConteudoCarrinho />
-    </ErrorBoundary>
-  );
-}
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const larga = width >= 768;
+  const pequena = width < 380;
 
-function ConteudoCarrinho() {
   const {
     itens,
     total: subtotal,
@@ -80,8 +65,6 @@ function ConteudoCarrinho() {
     remover,
     alterarQuantidade,
   } = useCarrinho();
-  const { width } = useWindowDimensions();
-  const larga = width >= 768;
 
   const [busca, setBusca] = useState("");
   const [codigoCupom, setCodigoCupom] = useState("");
@@ -151,24 +134,40 @@ function ConteudoCarrinho() {
   /* ----------------------------- Vazio ------------------------------ */
   if (itens.length === 0) {
     return (
-      <View style={estilos.vazio}>
-        <Text style={estilos.tituloVazio}>Seu carrinho está vazio</Text>
-        <Text style={estilos.textoVazio}>
-          Peças com história esperam por você. Explore as novidades e salve as
-          que gostar.
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/vender")}
-          style={({ pressed }) => [
-            estilos.botao,
-            estilos.botaoVazio,
-            pressed && estilos.pressionado,
-          ]}
-        >
-          <Text style={estilos.botaoTexto}>Ver novidades</Text>
-        </Pressable>
-      </View>
+      <ScrollView
+        style={estilos.tela}
+        contentContainerStyle={estilos.conteudoCentral}
+      >
+        <View style={estilos.limiteTexto}>
+          <Text style={estilos.etiqueta}>REVESTE / SUA SACOLA</Text>
+          <Text
+            accessibilityRole="header"
+            style={[
+              estilos.titulo,
+              { fontSize: pequena ? 34 : 44, lineHeight: pequena ? 42 : 52 },
+            ]}
+          >
+            Seu carrinho está vazio
+          </Text>
+          <Text style={estilos.descricao}>
+            Peças com história esperam por você. Explore as novidades e salve as
+            que gostar.
+          </Text>
+          <View style={estilos.acoes}>
+            <Link href="/(tabs)" asChild>
+              <Pressable
+                accessibilityRole="link"
+                style={({ pressed }) => [
+                  estilos.primario,
+                  pressed && estilos.pressionado,
+                ]}
+              >
+                <Text style={estilos.textoPrimario}>Ver novidades</Text>
+              </Pressable>
+            </Link>
+          </View>
+        </View>
+      </ScrollView>
     );
   }
 
@@ -179,162 +178,180 @@ function ConteudoCarrinho() {
       contentContainerStyle={estilos.conteudo}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={estilos.titulo}>Sua próxima história começa aqui.</Text>
+      <View style={estilos.limite}>
+        <Text style={estilos.etiqueta}>REVESTE / SUA SACOLA</Text>
+        <Text
+          accessibilityRole="header"
+          style={[
+            estilos.titulo,
+            { fontSize: pequena ? 32 : 40, lineHeight: pequena ? 40 : 48 },
+          ]}
+        >
+          Sua próxima história começa aqui.
+        </Text>
 
-      <View style={[estilos.colunas, larga && estilos.colunasLarga]}>
-        {/* Coluna esquerda: busca + itens + entrega */}
-        <View style={larga ? estilos.colunaEsq : undefined}>
-          <Text style={estilos.rotulo}>
-            Sua sacola ({quantidadeTotal}{" "}
-            {quantidadeTotal === 1 ? "peça" : "peças"})
-          </Text>
-
-          <View style={estilos.busca}>
-            <BarraBusca onBuscar={setBusca} />
-          </View>
-
-          {visiveis.length === 0 ? (
-            <Text style={estilos.semResultado}>
-              Nenhuma peça da sacola corresponde a “{busca.trim()}”.
+        <View style={[estilos.colunas, larga && estilos.colunasLarga]}>
+          {/* Coluna esquerda: busca + itens + entrega */}
+          <View style={larga ? estilos.colunaEsq : undefined}>
+            <Text style={estilos.rotulo}>
+              Sua sacola ({quantidadeTotal}{" "}
+              {quantidadeTotal === 1 ? "peça" : "peças"})
             </Text>
-          ) : (
-            visiveis.map(({ produto, quantidade }) => (
-              <View key={produto.id} style={estilos.item}>
-                <Image
-                  source={{ uri: produto.thumbnail }}
-                  style={estilos.foto}
-                  contentFit="cover"
-                  transition={200}
-                />
-                <View style={estilos.itemInfo}>
-                  <Text style={estilos.categoria}>{produto.categoria}</Text>
-                  <Text style={estilos.nomeItem} numberOfLines={2}>
-                    {produto.titulo}
-                  </Text>
-                  <Text style={estilos.precoItem}>{brl(produto.preco)}</Text>
 
-                  <View style={estilos.quantidade}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Diminuir quantidade"
-                      hitSlop={8}
-                      onPress={() =>
-                        quantidade > 1
-                          ? alterarQuantidade(produto.id, quantidade - 1)
-                          : remover(produto.id)
-                      }
-                    >
-                      <Text style={estilos.qtdBotao}>−</Text>
-                    </Pressable>
-                    <Text style={estilos.qtdNumero}>{quantidade}</Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Aumentar quantidade"
-                      hitSlop={8}
-                      onPress={() =>
-                        alterarQuantidade(produto.id, quantidade + 1)
-                      }
-                    >
-                      <Text style={estilos.qtdBotao}>+</Text>
-                    </Pressable>
-                  </View>
+            <View style={estilos.busca}>
+              <BarraBusca onBuscar={setBusca} />
+            </View>
 
-                  <View style={estilos.acoesItem}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={moverParaFavoritos}
-                      hitSlop={8}
-                    >
-                      <Text style={estilos.acao}>Mover para favoritos</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => remover(produto.id)}
-                      hitSlop={8}
-                    >
-                      <Text style={estilos.acao}>Remover</Text>
-                    </Pressable>
+            {visiveis.length === 0 ? (
+              <Text style={estilos.semResultado}>
+                Nenhuma peça da sacola corresponde a “{busca.trim()}”.
+              </Text>
+            ) : (
+              visiveis.map(({ produto, quantidade }) => (
+                <View key={produto.id} style={estilos.item}>
+                  <Image
+                    source={{ uri: produto.thumbnail }}
+                    style={estilos.foto}
+                    contentFit="cover"
+                    transition={200}
+                  />
+                  <View style={estilos.itemInfo}>
+                    <Text style={estilos.categoria}>{produto.categoria}</Text>
+                    <Text style={estilos.nomeItem} numberOfLines={2}>
+                      {produto.titulo}
+                    </Text>
+                    <Text style={estilos.precoItem}>{brl(produto.preco)}</Text>
+
+                    <View style={estilos.quantidade}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Diminuir quantidade"
+                        hitSlop={8}
+                        onPress={() =>
+                          quantidade > 1
+                            ? alterarQuantidade(produto.id, quantidade - 1)
+                            : remover(produto.id)
+                        }
+                        style={({ pressed }) => pressed && estilos.pressionado}
+                      >
+                        <Text style={estilos.qtdBotao}>−</Text>
+                      </Pressable>
+                      <Text style={estilos.qtdNumero}>{quantidade}</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Aumentar quantidade"
+                        hitSlop={8}
+                        onPress={() =>
+                          alterarQuantidade(produto.id, quantidade + 1)
+                        }
+                        style={({ pressed }) => pressed && estilos.pressionado}
+                      >
+                        <Text style={estilos.qtdBotao}>+</Text>
+                      </Pressable>
+                    </View>
+
+                    <View style={estilos.acoesItem}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={moverParaFavoritos}
+                        hitSlop={8}
+                      >
+                        <Text style={estilos.acao}>Mover para favoritos</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => remover(produto.id)}
+                        hitSlop={8}
+                      >
+                        <Text style={estilos.acao}>Remover</Text>
+                      </Pressable>
+                    </View>
                   </View>
                 </View>
-              </View>
-            ))
-          )}
+              ))
+            )}
 
-          <View style={estilos.entrega}>
-            <Text style={estilos.entregaTitulo}>
-              Entrega em {ENTREGA_MOCK.cidade} — {ENTREGA_MOCK.cep}
-            </Text>
-            <Text style={estilos.detalhes}>
-              Frete padrão: {brl(FRETE_PADRAO)} • {PRAZO_FRETE}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={alterarCep}
-              hitSlop={8}
-            >
-              <Text style={estilos.acao}>Alterar CEP</Text>
-            </Pressable>
+            <View style={estilos.entrega}>
+              <Text style={estilos.entregaTitulo}>
+                Entrega em {ENTREGA_MOCK.cidade} — {ENTREGA_MOCK.cep}
+              </Text>
+              <Text style={estilos.detalhes}>
+                Frete padrão: {brl(FRETE_PADRAO)} • {PRAZO_FRETE}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={alterarCep}
+                hitSlop={8}
+              >
+                <Text style={estilos.acao}>Alterar CEP</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
 
-        {/* Coluna direita: resumo */}
-        <View style={[estilos.resumo, larga && estilos.resumoLargo]}>
-          <Text style={estilos.resumoTitulo}>Resumo do pedido</Text>
+          {/* Coluna direita: resumo */}
+          <View style={[estilos.resumo, larga && estilos.resumoLargo]}>
+            <Text accessibilityRole="header" style={estilos.resumoTitulo}>
+              Resumo do pedido
+            </Text>
 
-          <LinhaValor rotulo="Subtotal" valor={brl(subtotal)} />
-          <LinhaValor rotulo="Frete" valor={brl(frete)} />
-          <LinhaValor
-            rotulo={cupom ? `Descontos (${cupom.codigo})` : "Descontos"}
-            valor={desconto > 0 ? `− ${brl(desconto)}` : "—"}
-          />
-          <View style={estilos.divisor} />
-          <LinhaValor rotulo="Total" valor={brl(totalFinal)} forte />
-
-          <View style={estilos.cupom}>
-            <TextInput
-              value={codigoCupom}
-              onChangeText={setCodigoCupom}
-              placeholder="Seu cupom"
-              placeholderTextColor={COR.mudo}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              style={estilos.cupomInput}
-              onSubmitEditing={aplicarCupom}
+            <LinhaValor rotulo="Subtotal" valor={brl(subtotal)} />
+            <LinhaValor rotulo="Frete" valor={brl(frete)} />
+            <LinhaValor
+              rotulo={cupom ? `Descontos (${cupom.codigo})` : "Descontos"}
+              valor={desconto > 0 ? `− ${brl(desconto)}` : "—"}
             />
+            <View style={estilos.divisor} />
+            <LinhaValor rotulo="Total" valor={brl(totalFinal)} forte />
+
+            <View style={estilos.cupom}>
+              <TextInput
+                value={codigoCupom}
+                onChangeText={setCodigoCupom}
+                placeholder="Seu cupom"
+                placeholderTextColor={Extra.mudo}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                style={estilos.cupomInput}
+                onSubmitEditing={aplicarCupom}
+              />
+              <Pressable
+                accessibilityRole="button"
+                onPress={aplicarCupom}
+                hitSlop={8}
+              >
+                <Text style={estilos.cupomAplicar}>Aplicar</Text>
+              </Pressable>
+            </View>
+            {erroCupom ? <Text style={estilos.erro}>{erroCupom}</Text> : null}
+
+            <Pressable accessibilityRole="link" onPress={abrirClubeFolha}>
+              <Text style={estilos.link}>
+                Tem folhas? Resgate um cupom no Clube Folha.
+              </Text>
+            </Pressable>
+
             <Pressable
               accessibilityRole="button"
-              onPress={aplicarCupom}
-              hitSlop={8}
+              onPress={() => router.push("/checkout")}
+              style={({ pressed }) => [
+                estilos.primario,
+                estilos.primarioCheio,
+                pressed && estilos.pressionado,
+              ]}
             >
-              <Text style={estilos.cupomAplicar}>Aplicar</Text>
+              <Text style={estilos.textoPrimario}>
+                Continuar para pagamento
+              </Text>
             </Pressable>
-          </View>
-          {erroCupom ? <Text style={estilos.erro}>{erroCupom}</Text> : null}
 
-          <Pressable accessibilityRole="link" onPress={abrirClubeFolha}>
-            <Text style={estilos.link}>
-              Tem folhas? Resgate um cupom no Clube Folha.
+            <Text style={estilos.nota}>
+              Você ganhará {FOLHAS_POR_COMPRA} folhas após a entrega.
             </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/checkout")}
-            style={({ pressed }) => [
-              estilos.botao,
-              pressed && estilos.pressionado,
-            ]}
-          >
-            <Text style={estilos.botaoTexto}>Continuar para pagamento</Text>
-          </Pressable>
-
-          <Text style={estilos.nota}>
-            Você ganhará {FOLHAS_POR_COMPRA} folhas após a entrega.
-          </Text>
-          <Text style={estilos.nota}>
-            Pagamento protegido. Seu dinheiro fica seguro até a compra ser
-            concluída.
-          </Text>
+            <Text style={estilos.nota}>
+              Pagamento protegido. Seu dinheiro fica seguro até a compra ser
+              concluída.
+            </Text>
+          </View>
         </View>
       </View>
     </ScrollView>
@@ -366,93 +383,166 @@ function LinhaValor({
 /* Estilos                                                             */
 /* ------------------------------------------------------------------ */
 const estilos = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: COR.fundo },
-  conteudo: { padding: 20, paddingBottom: 40, gap: 20 },
+  tela: { flex: 1, backgroundColor: Cores.offWhite },
+  conteudo: { paddingHorizontal: 24, paddingVertical: 40 },
+  conteudoCentral: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: 24,
+    paddingVertical: 40,
+  },
   centro: {
     flex: 1,
-    backgroundColor: COR.fundo,
+    backgroundColor: Cores.offWhite,
     alignItems: "center",
     justifyContent: "center",
     padding: 24,
   },
 
-  titulo: { fontFamily: SERIF, fontSize: 30, lineHeight: 38, color: COR.texto },
-  rotulo: {
-    fontSize: 12,
-    color: COR.mudo,
-    marginBottom: 12,
-    letterSpacing: 0.3,
-  },
+  limite: { width: "100%", maxWidth: 1080, alignSelf: "center" },
+  limiteTexto: { width: "100%", maxWidth: 760, alignSelf: "center" },
 
-  colunas: { gap: 24 },
+  etiqueta: {
+    color: Cores.floresta,
+    fontFamily: Fontes.textoSemibold,
+    fontSize: 13,
+    letterSpacing: 1.2,
+  },
+  titulo: {
+    marginTop: 18,
+    color: Cores.floresta,
+    fontFamily: Fontes.titulo,
+    fontSize: 44,
+    lineHeight: 52,
+  },
+  descricao: {
+    maxWidth: 640,
+    marginTop: 16,
+    color: Cores.carvao,
+    fontFamily: Fontes.texto,
+    fontSize: 17,
+    lineHeight: 27,
+  },
+  acoes: { alignItems: "flex-start", gap: 12, marginTop: 30 },
+
+  primario: {
+    minHeight: 50,
+    justifyContent: "center",
+    paddingHorizontal: 18,
+    backgroundColor: Cores.floresta,
+  },
+  primarioCheio: { alignItems: "center" },
+  textoPrimario: {
+    color: Cores.offWhite,
+    fontFamily: Fontes.textoSemibold,
+    fontSize: 15,
+  },
+  pressionado: { opacity: 0.72 },
+
+  colunas: { gap: 28, marginTop: 28 },
   colunasLarga: { flexDirection: "row", alignItems: "flex-start" },
   colunaEsq: { flex: 1 },
 
+  rotulo: {
+    color: Extra.mudo,
+    fontFamily: Fontes.textoSemibold,
+    fontSize: 12,
+    letterSpacing: 0.6,
+    marginBottom: 12,
+  },
+
   busca: {
     borderWidth: 1,
-    borderColor: COR.linha,
-    backgroundColor: COR.branco,
+    borderColor: Extra.linha,
+    backgroundColor: Extra.branco,
     paddingHorizontal: 14,
     paddingVertical: 10,
     marginBottom: 20,
   },
-  semResultado: { fontSize: 14, color: COR.mudo, marginBottom: 20 },
+  semResultado: {
+    color: Extra.mudo,
+    fontFamily: Fontes.texto,
+    fontSize: 14,
+    marginBottom: 20,
+  },
 
   item: { flexDirection: "row", gap: 16, marginBottom: 20 },
-  foto: { width: 110, height: 140, backgroundColor: COR.painel },
+  foto: { width: 110, height: 140, backgroundColor: Extra.painel },
   itemInfo: { flex: 1, gap: 4 },
-  categoria: { fontSize: 12, color: COR.mudo, textTransform: "capitalize" },
+  categoria: {
+    color: Extra.mudo,
+    fontFamily: Fontes.texto,
+    fontSize: 12,
+    textTransform: "capitalize",
+  },
   nomeItem: {
-    fontFamily: SERIF,
+    color: Cores.floresta,
+    fontFamily: Fontes.titulo,
     fontSize: 20,
     lineHeight: 26,
-    color: COR.texto,
   },
-  detalhes: { fontSize: 13, color: COR.mudo, lineHeight: 19 },
+  detalhes: {
+    color: Extra.mudo,
+    fontFamily: Fontes.texto,
+    fontSize: 13,
+    lineHeight: 19,
+  },
   precoItem: {
+    color: Cores.carvao,
+    fontFamily: Fontes.textoSemibold,
     fontSize: 17,
-    fontWeight: "600",
-    color: COR.texto,
     marginTop: 4,
   },
+
   quantidade: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
     borderWidth: 1,
-    borderColor: COR.linha,
+    borderColor: Extra.linha,
     marginTop: 8,
   },
   qtdBotao: {
+    color: Cores.floresta,
+    fontFamily: Fontes.texto,
     fontSize: 18,
-    color: COR.texto,
     paddingHorizontal: 14,
     paddingVertical: 4,
   },
   qtdNumero: {
+    color: Cores.carvao,
+    fontFamily: Fontes.texto,
     fontSize: 14,
-    color: COR.texto,
     minWidth: 24,
     textAlign: "center",
   },
   acoesItem: { flexDirection: "row", gap: 20, marginTop: 8 },
-  acao: { fontSize: 12, color: COR.texto, textDecorationLine: "underline" },
+  acao: {
+    color: Cores.floresta,
+    fontFamily: Fontes.textoSemibold,
+    fontSize: 13,
+    textDecorationLine: "underline",
+  },
 
   entrega: {
     borderWidth: 1,
-    borderColor: COR.linha,
+    borderColor: Extra.linha,
     padding: 16,
     gap: 6,
     marginTop: 4,
   },
-  entregaTitulo: { fontSize: 15, fontWeight: "500", color: COR.texto },
+  entregaTitulo: {
+    color: Cores.floresta,
+    fontFamily: Fontes.textoSemibold,
+    fontSize: 15,
+  },
 
-  resumo: { backgroundColor: COR.painel, padding: 20, gap: 14 },
+  resumo: { backgroundColor: Extra.painel, padding: 20, gap: 14 },
   resumoLargo: { width: 340 },
   resumoTitulo: {
-    fontFamily: SERIF,
+    color: Cores.floresta,
+    fontFamily: Fontes.titulo,
     fontSize: 24,
-    color: COR.texto,
     marginBottom: 4,
   },
 
@@ -461,52 +551,40 @@ const estilos = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "baseline",
   },
-  linhaRotulo: { fontSize: 14, color: COR.texto },
-  linhaNumero: { fontSize: 15, fontWeight: "500", color: COR.texto },
-  linhaForte: { fontWeight: "700", fontSize: 16 },
-  divisor: { height: 1, backgroundColor: COR.linha },
+  linhaRotulo: { color: Cores.carvao, fontFamily: Fontes.texto, fontSize: 14 },
+  linhaNumero: { color: Cores.carvao, fontFamily: Fontes.texto, fontSize: 15 },
+  linhaForte: { fontFamily: Fontes.textoSemibold, fontSize: 16 },
+  divisor: { height: 1, backgroundColor: Extra.linha },
 
   cupom: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COR.branco,
+    backgroundColor: Extra.branco,
     paddingHorizontal: 14,
-    height: 46,
+    minHeight: 46,
   },
-  cupomInput: { flex: 1, fontSize: 13, color: COR.texto },
-  cupomAplicar: { fontSize: 13, color: COR.texto },
-  erro: { fontSize: 12, color: COR.erro },
-  link: { fontSize: 12, color: COR.texto, textDecorationLine: "underline" },
-
-  botao: {
-    backgroundColor: COR.verde,
-    paddingVertical: 15,
-    alignItems: "center",
-  },
-  botaoTexto: { color: COR.fundo, fontSize: 14, fontWeight: "500" },
-  pressionado: { opacity: 0.85 },
-  nota: { fontSize: 12, color: COR.mudo, lineHeight: 18 },
-
-  vazio: {
+  cupomInput: {
     flex: 1,
-    backgroundColor: COR.fundo,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 32,
-    gap: 12,
-  },
-  tituloVazio: {
-    fontFamily: SERIF,
-    fontSize: 28,
-    color: COR.texto,
-    textAlign: "center",
-  },
-  textoVazio: {
+    color: Cores.carvao,
+    fontFamily: Fontes.texto,
     fontSize: 14,
-    color: COR.mudo,
-    textAlign: "center",
-    lineHeight: 21,
-    maxWidth: 320,
   },
-  botaoVazio: { paddingHorizontal: 32, marginTop: 8 },
+  cupomAplicar: {
+    color: Cores.floresta,
+    fontFamily: Fontes.textoSemibold,
+    fontSize: 14,
+  },
+  erro: { color: Extra.erro, fontFamily: Fontes.texto, fontSize: 12 },
+  link: {
+    color: Cores.floresta,
+    fontFamily: Fontes.texto,
+    fontSize: 13,
+    textDecorationLine: "underline",
+  },
+  nota: {
+    color: Extra.mudo,
+    fontFamily: Fontes.texto,
+    fontSize: 12,
+    lineHeight: 18,
+  },
 });

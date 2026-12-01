@@ -49,33 +49,66 @@ const MARCOS_VAZIOS = {
   enviouReparo: false,
 };
 
+type Marcos = typeof MARCOS_VAZIOS;
+
+type DadosClube = {
+  pedidos: Pedido[];
+  marcos: Marcos;
+  resgates: Resgate[];
+};
+
+/** Só lê os dados (não mexe em estado). */
+async function lerDados(): Promise<DadosClube> {
+  const [pedidos, marcos, resgates] = await Promise.all([
+    listarPedidos(),
+    carregarMarcos(),
+    listarResgates(),
+  ]);
+  return { pedidos, marcos, resgates };
+}
+
 export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
   const { usuario } = useUsuario();
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
-  const [marcos, setMarcos] = useState(MARCOS_VAZIOS);
+  const [marcos, setMarcos] = useState<Marcos>(MARCOS_VAZIOS);
   const [resgates, setResgates] = useState<Resgate[]>([]);
   const [carregando, setCarregando] = useState(true);
 
+  // Carga inicial. O setState fica só dentro dos callbacks assíncronos
+  // (.then/.catch/.finally), que é o que a regra react-hooks/set-state-in-effect permite.
+  useEffect(() => {
+    let cancelado = false;
+    lerDados()
+      .then((d) => {
+        if (cancelado) return;
+        setPedidos(d.pedidos);
+        setMarcos(d.marcos);
+        setResgates(d.resgates);
+      })
+      .catch((e) => {
+        console.log("Clube Folha: erro ao carregar", e);
+      })
+      .finally(() => {
+        if (!cancelado) setCarregando(false);
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  // Recarga manual (chamada por eventos, não por efeito).
   const recarregar = useCallback(async () => {
     try {
-      const [p, m, r] = await Promise.all([
-        listarPedidos(),
-        carregarMarcos(),
-        listarResgates(),
-      ]);
-      setPedidos(p);
-      setMarcos(m);
-      setResgates(r);
+      const d = await lerDados();
+      setPedidos(d.pedidos);
+      setMarcos(d.marcos);
+      setResgates(d.resgates);
     } catch (e) {
       console.log("Clube Folha: erro ao carregar", e);
     } finally {
       setCarregando(false);
     }
   }, []);
-
-  useEffect(() => {
-    recarregar();
-  }, [recarregar]);
 
   const progresso = useMemo(
     () =>
@@ -101,16 +134,29 @@ export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
     [saldo],
   );
 
-  const valor: ClubeFolhaContextType = {
-    carregando,
-    progresso,
-    missoes,
-    saldo,
-    proximo,
-    resgates,
-    resgatar,
-    recarregar,
-  };
+  const valor = useMemo<ClubeFolhaContextType>(
+    () => ({
+      carregando,
+      progresso,
+      missoes,
+      saldo,
+      proximo,
+      resgates,
+      resgatar,
+      recarregar,
+    }),
+    [
+      carregando,
+      progresso,
+      missoes,
+      saldo,
+      proximo,
+      resgates,
+      resgatar,
+      recarregar,
+    ],
+  );
+
   return (
     <ClubeFolhaContext.Provider value={valor}>
       {children}

@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,9 +15,10 @@ import type { ItemCarrinho } from "@/types/carrinho";
 import type { Produto } from "@/types/produto";
 
 // Flags de teste
-const USAR_MOCK = false; // false → carrinho vazio
+const USAR_MOCK = true; // false → carrinho vazio
 const ATRASO_MS = 700; // simula o tempo de leitura do banco (0 para desligar)
 const SIMULAR_ERRO = false; // true → 1ª carga falha; "Tentar novamente" funciona
+
 type CarrinhoContextType = {
   itens: ItemCarrinho[];
   total: number;
@@ -34,46 +34,45 @@ type CarrinhoContextType = {
 
 const CarrinhoContext = createContext<CarrinhoContextType | null>(null);
 
+/** Só lê os itens salvos (não mexe em estado). */
+async function lerItensSalvos(tentativa: number): Promise<ItemCarrinho[]> {
+  // TODO: return listarItens();  (carrinho-repository)
+  await new Promise((r) => setTimeout(r, ATRASO_MS));
+  if (SIMULAR_ERRO && tentativa === 0) throw new Error("falha simulada");
+  return USAR_MOCK ? ITENS_CARRINHO_MOCK : [];
+}
+
 export function CarrinhoProvider({ children }: { children: ReactNode }) {
   const [itens, setItens] = useState<ItemCarrinho[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
-  const tentativas = useRef(0);
+  const [tentativa, setTentativa] = useState(0);
 
-  const carregar = useCallback(async () => {
-    setCarregando(true);
-    setErro(null);
-
-    try {
-      await new Promise((r) => setTimeout(r, ATRASO_MS));
-
-      tentativas.current += 1;
-
-      if (SIMULAR_ERRO && tentativas.current === 1) {
-        throw new Error("falha simulada");
-      }
-
-      setItens(USAR_MOCK ? ITENS_CARRINHO_MOCK : []);
-    } catch {
-      setErro("Não foi possível carregar seu carrinho.");
-    } finally {
-      setCarregando(false);
-    }
-  }, []);
-
+  // O setState fica só dentro dos callbacks assíncronos (.then/.catch/.finally),
+  // que é o que a regra react-hooks/set-state-in-effect permite.
+  // Para recarregar, mudamos "tentativa" e o efeito roda de novo.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      void carregar();
-    }, 0);
-
-    return () => clearTimeout(timer);
-  }, [carregar]);
+    let cancelado = false;
+    lerItensSalvos(tentativa)
+      .then((lista) => {
+        if (!cancelado) setItens(lista);
+      })
+      .catch(() => {
+        if (!cancelado) setErro("Não foi possível carregar seu carrinho.");
+      })
+      .finally(() => {
+        if (!cancelado) setCarregando(false);
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [tentativa]);
 
   const recarregar = useCallback(() => {
     setErro(null);
     setCarregando(true);
-    void carregar();
-  }, [carregar]);
+    setTentativa((t) => t + 1);
+  }, []);
 
   const adicionar = useCallback((produto: Produto) => {
     setItens((atual) => {
