@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import { Platform, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
@@ -11,9 +12,11 @@ import { PlayfairDisplay_600SemiBold } from '@expo-google-fonts/playfair-display
 import { StatusBar } from 'expo-status-bar';
 
 import { LimiteDeErro } from '@/components/limite-de-erro';
+import { EstadoErro } from '@/components/estado-erro';
 import { Cores } from '@/constants/tema';
 import { CarrinhoProvider } from '@/context/carrinho-context';
 import { UsuarioProvider } from '@/context/usuario-context';
+import { iniciarBanco } from '@/database/db';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -26,12 +29,38 @@ export default function RootLayout() {
     PlayfairDisplay_400Regular,
     PlayfairDisplay_600SemiBold,
   });
+  const [bancoPronto, setBancoPronto] = useState(false);
+  const [erroBanco, setErroBanco] = useState(false);
+
+  const prepararBanco = useCallback(async () => {
+    setErroBanco(false);
+    if (Platform.OS === 'web') {
+      setBancoPronto(true);
+      return;
+    }
+    try {
+      await iniciarBanco();
+      setBancoPronto(true);
+    } catch {
+      setErroBanco(true);
+    }
+  }, []);
 
   useEffect(() => {
-    if (fontesCarregadas || erroFontes) void SplashScreen.hideAsync();
-  }, [erroFontes, fontesCarregadas]);
+    const temporizador = setTimeout(() => void prepararBanco(), 0);
+    return () => clearTimeout(temporizador);
+  }, [prepararBanco]);
+
+  useEffect(() => {
+    const fontesProntas = fontesCarregadas || Boolean(erroFontes);
+    if (fontesProntas && (bancoPronto || erroBanco)) void SplashScreen.hideAsync();
+  }, [bancoPronto, erroBanco, erroFontes, fontesCarregadas]);
 
   if (!fontesCarregadas && !erroFontes) return null;
+  if (!bancoPronto) {
+    if (!erroBanco) return null;
+    return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: Cores.offWhite }}><EstadoErro mensagem="Não foi possível iniciar o banco de dados local." onTentarNovamente={() => void prepararBanco()} /></View>;
+  }
 
   return (
     <LimiteDeErro>

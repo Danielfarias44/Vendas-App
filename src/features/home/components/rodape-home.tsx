@@ -6,7 +6,7 @@ import { Cores, Fontes } from '@/constants/tema';
 function LinkRodape({ href, children }: { href: Href; children: string }) {
   return (
     <Link href={href} asChild>
-      <Pressable accessibilityRole="link" style={({ pressed }) => [estilos.linkToque, pressed && estilos.pressionado]}>
+      <Pressable accessibilityRole="link" style={estilos.linkToque}>
         <Text style={estilos.link}>{children}</Text>
       </Pressable>
     </Link>
@@ -56,6 +56,5 @@ const estilos = StyleSheet.create({
   titulo: { marginBottom: 8, color: Cores.salvia, fontFamily: Fontes.textoSemibold, fontSize: 15, lineHeight: 22 },
   linkToque: { minHeight: 44, justifyContent: 'center', paddingRight: 12 },
   link: { color: Cores.offWhite, fontFamily: Fontes.texto, fontSize: 14, lineHeight: 20, textDecorationLine: 'underline' },
-  pressionado: { opacity: 0.7 },
   legal: { marginTop: 24, paddingTop: 18, borderTopWidth: 1, borderTopColor: Cores.salvia, color: Cores.offWhite, fontFamily: Fontes.texto, fontSize: 13, lineHeight: 20 },
 });

@@ -14,7 +14,7 @@ export function ClubeFolha() {
             <Text style={estilos.descricao}>Complete missões, junte folhas e troque por cupons para o próximo achado.</Text>
           </View>
           <Link href="/clube-folha" asChild>
-            <Pressable accessibilityRole="link" style={({ pressed }) => [estilos.botao, pressed && estilos.pressionado]}>
+            <Pressable accessibilityRole="link" style={estilos.botao}>
               <Text style={estilos.botaoTexto}>Conheça o Clube Folha ↗</Text>
             </Pressable>
           </Link>
@@ -34,5 +34,4 @@ const estilos = StyleSheet.create({
   descricao: { maxWidth: 640, color: Cores.carvao, fontFamily: Fontes.texto, fontSize: 16, lineHeight: 24 },
   botao: { minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, backgroundColor: Cores.floresta },
   botaoTexto: { color: Cores.offWhite, fontFamily: Fontes.textoSemibold, fontSize: 14 },
-  pressionado: { opacity: 0.75 },
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, StyleSheet, type ViewStyle } from 'react-native';
 
 type Propriedades = {
   children: ReactNode;
@@ -8,10 +8,12 @@ type Propriedades = {
 };
 
 export function EntradaAnimada({ children, atraso = 0, style }: Propriedades) {
-  const [opacidade] = useState(() => new Animated.Value(0));
-  const [deslocamento] = useState(() => new Animated.Value(14));
+  const [opacidade] = useState(() => new Animated.Value(Platform.OS === 'web' ? 1 : 0));
+  const [deslocamento] = useState(() => new Animated.Value(Platform.OS === 'web' ? 0 : 14));
 
   useEffect(() => {
+    if (Platform.OS === 'web') return;
+
     let cancelada = false;
     const animarEntrada = () => {
       Animated.parallel([
