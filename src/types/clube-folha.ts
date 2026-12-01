@@ -46,4 +46,10 @@ export type Resgate = {
   folhas: number;
   criadoEm: string; // ISO date
   expiraEm: string; // ISO date
+  usadoEm: string | null; // ISO date em que foi abatido num pedido (null = ainda disponível)
 };
+
+/** Resultado de tentar aplicar um código de cupom ao carrinho. */
+export type ResultadoCupom =
+  | { ok: true; resgate: Resgate }
+  | { ok: false; motivo: string };

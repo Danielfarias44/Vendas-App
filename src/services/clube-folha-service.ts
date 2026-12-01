@@ -1,21 +1,22 @@
 // Regras do Clube Folha em funções puras (sem React, sem banco): fáceis de testar.
 import {
-    CUPONS,
-    FOLHAS_AVALIACAO,
-    FOLHAS_CONVITE,
-    FOLHAS_PERFIL,
-    FOLHAS_POR_COMPRA,
-    FOLHAS_PRIMEIRO_DESAPEGO,
-    FOLHAS_REPARO,
-    MAX_COMPRAS_PREMIADAS,
-    VALIDADE_CUPOM_DIAS,
+  CUPONS,
+  FOLHAS_AVALIACAO,
+  FOLHAS_CONVITE,
+  FOLHAS_PERFIL,
+  FOLHAS_POR_COMPRA,
+  FOLHAS_PRIMEIRO_DESAPEGO,
+  FOLHAS_REPARO,
+  MAX_COMPRAS_PREMIADAS,
+  VALIDADE_CUPOM_DIAS,
 } from "@/constants/clube-folha";
 import type {
-    Cupom,
-    Marcos,
-    Missao,
-    Progresso,
-    Resgate,
+  Cupom,
+  Marcos,
+  Missao,
+  Progresso,
+  Resgate,
+  ResultadoCupom,
 } from "@/types/clube-folha";
 import type { Pedido } from "@/types/pedido";
 import type { Usuario } from "@/types/usuario";
@@ -144,5 +145,42 @@ export function criarResgate(cupom: Cupom, agora = new Date()): Resgate {
     folhas: cupom.folhas,
     criadoEm: agora.toISOString(),
     expiraEm: expira.toISOString(),
+    usadoEm: null,
   };
+}
+
+/** Cupom que ainda pode ser usado: não consumido e dentro da validade. */
+export function cupomDisponivel(r: Resgate, agora = new Date()): boolean {
+  return !r.usadoEm && new Date(r.expiraEm) > agora;
+}
+
+/** Valida o código digitado no carrinho contra os cupons resgatados no Clube Folha. */
+export function validarCupom(
+  codigo: string,
+  resgates: Resgate[],
+  subtotal: number,
+  agora = new Date(),
+): ResultadoCupom {
+  const cod = codigo.trim().toUpperCase();
+  const r = resgates.find((x) => x.codigo === cod);
+  if (!r) return { ok: false, motivo: "Cupom inválido ou expirado." };
+  if (r.usadoEm) return { ok: false, motivo: "Este cupom já foi utilizado." };
+  if (new Date(r.expiraEm) <= agora)
+    return { ok: false, motivo: "Este cupom expirou." };
+  if (subtotal < r.minimo) {
+    return {
+      ok: false,
+      motivo: `Cupom válido em compras a partir de R$ ${r.minimo}.`,
+    };
+  }
+  return { ok: true, resgate: r };
+}
+
+/** Desconto em reais: abate só do valor das peças e nunca passa do subtotal. */
+export function calcularDescontoCupom(
+  resgate: Resgate | null,
+  subtotal: number,
+): number {
+  if (!resgate || subtotal < resgate.minimo) return 0;
+  return Math.min(resgate.desconto, subtotal);
 }

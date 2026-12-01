@@ -1,5 +1,6 @@
 // Carrinho: itens do banco (useCarrinho), entrega por CEP (BrasilAPI), total e botão → /checkout.
 // Segue o padrão da TelaPlanejada: tokens de @/constants/tema, etiqueta + título (header), conteúdo centralizado.
+// Cupom: vem dos cupons resgatados no Clube Folha (useClubeFolha); o desconto é abatido do total.
 import { Image } from "expo-image";
 import { Link, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -18,6 +19,8 @@ import { consultarCep, mensagemDeErroApi, type EnderecoCep } from "@/api";
 import { BarraBusca } from "@/components/barra-busca";
 import { EstadoCarregando } from "@/components/estado-carregando";
 import { EstadoErro } from "@/components/estado-erro";
+import { FOLHAS_POR_COMPRA } from "@/constants/clube-folha";
+import { FRETE_PADRAO, PRAZO_FRETE } from "@/constants/frete";
 import { Cores, Fontes } from "@/constants/tema";
 import { useCarrinho } from "@/context/carrinho-context";
 import { useClubeFolha } from "@/context/clube-folha-context";
@@ -31,14 +34,6 @@ const Extra = {
   branco: "#FBFAF6", // fundo de campos
   erro: "#9A3B2E",
 };
-
-// Não existe API de frete no projeto: valor fixo até haver uma regra/serviço (cobrado só com CEP válido).
-const FRETE_PADRAO = 18.9;
-const PRAZO_FRETE = "Em até 7 dias úteis";
-// TODO(cupom): sem fonte real de cupons (ver Resgate/Cupom em types/clube-folha).
-const CUPONS_MOCK: Record<string, number> = { FOLHA10: 0.1 };
-// TODO(clube folha): regra real de pontos por compra (services/clube-folha-service).
-const FOLHAS_POR_COMPRA = 50;
 
 const brl = (valor: number) =>
   `R$ ${valor
@@ -79,14 +74,17 @@ export default function TelaCarrinho() {
     alterarQuantidade,
   } = useCarrinho();
   const { usuario } = useUsuario();
-  const { saldo } = useClubeFolha();
+  const {
+    saldo,
+    cuponsDisponiveis,
+    cupomAplicado,
+    aplicarCupom: validarEAplicarCupom,
+    removerCupom,
+    descontoDoCupom,
+  } = useClubeFolha();
 
   const [busca, setBusca] = useState("");
   const [codigoCupom, setCodigoCupom] = useState("");
-  const [cupom, setCupom] = useState<{
-    codigo: string;
-    percentual: number;
-  } | null>(null);
   const [erroCupom, setErroCupom] = useState<string | null>(null);
 
   // CEP: o escolhido na tela tem prioridade; senão tenta o CEP que consta no endereço do usuário.
@@ -138,9 +136,12 @@ export default function TelaCarrinho() {
   }, [itens, busca]);
 
   const frete = endereco ? FRETE_PADRAO : null;
-  const desconto = cupom ? subtotal * cupom.percentual : 0;
+  // Desconto do cupom do Clube Folha: abate só do valor das peças e é 0 se o mínimo não for atingido.
+  const desconto = descontoDoCupom(subtotal);
   const totalFinal = subtotal + (frete ?? 0) - desconto;
   const podeContinuar = endereco !== null;
+  // Cupom aplicado, mas o carrinho caiu abaixo do mínimo exigido (ex.: removeu uma peça).
+  const abaixoDoMinimo = cupomAplicado !== null && desconto === 0;
 
   function confirmarCep() {
     const digitos = cepDigitado.replace(/\D/g, "");
@@ -153,16 +154,19 @@ export default function TelaCarrinho() {
     setEditandoCep(false);
   }
 
-  function aplicarCupom() {
-    const codigo = codigoCupom.trim().toUpperCase();
-    const percentual = CUPONS_MOCK[codigo];
-    if (!percentual) {
-      setCupom(null);
-      setErroCupom("Cupom inválido ou expirado.");
+  function aplicarCupom(codigo: string = codigoCupom) {
+    const resultado = validarEAplicarCupom(codigo, subtotal);
+    if (!resultado.ok) {
+      setErroCupom(resultado.motivo);
       return;
     }
     setErroCupom(null);
-    setCupom({ codigo, percentual });
+    setCodigoCupom("");
+  }
+
+  function retirarCupom() {
+    removerCupom();
+    setErroCupom(null);
   }
 
   function moverParaFavoritos() {
@@ -171,11 +175,7 @@ export default function TelaCarrinho() {
   }
 
   function abrirClubeFolha() {
-    // TODO: navegar para a tela do Clube Folha (rota ainda não confirmada).
-    Alert.alert(
-      "Em breve",
-      "Abra o Clube Folha pelo menu para resgatar cupons.",
-    );
+    router.push("/clube-folha");
   }
 
   /* --------------------------- Carregando --------------------------- */
@@ -433,32 +433,93 @@ export default function TelaCarrinho() {
               valor={frete === null ? "A calcular" : brl(frete)}
             />
             <LinhaValor
-              rotulo={cupom ? `Descontos (${cupom.codigo})` : "Descontos"}
+              rotulo={
+                cupomAplicado
+                  ? `Descontos (${cupomAplicado.codigo})`
+                  : "Descontos"
+              }
               valor={desconto > 0 ? `− ${brl(desconto)}` : "—"}
             />
             <View style={estilos.divisor} />
             <LinhaValor rotulo="Total" valor={brl(totalFinal)} forte />
 
-            <View style={estilos.cupom}>
-              <TextInput
-                value={codigoCupom}
-                onChangeText={setCodigoCupom}
-                placeholder="Seu cupom"
-                placeholderTextColor={Extra.mudo}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                style={estilos.cupomInput}
-                onSubmitEditing={aplicarCupom}
-              />
-              <Pressable
-                accessibilityRole="button"
-                onPress={aplicarCupom}
-                hitSlop={8}
-              >
-                <Text style={estilos.cupomAplicar}>Aplicar</Text>
-              </Pressable>
-            </View>
-            {erroCupom ? <Text style={estilos.erro}>{erroCupom}</Text> : null}
+            {/* Cupom do Clube Folha */}
+            {cupomAplicado ? (
+              <>
+                <View style={estilos.cupomAtivo}>
+                  <Text style={estilos.cupomAtivoTexto}>
+                    Cupom {cupomAplicado.codigo} aplicado
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={retirarCupom}
+                    hitSlop={8}
+                  >
+                    <Text style={estilos.cupomAplicar}>Remover</Text>
+                  </Pressable>
+                </View>
+                {abaixoDoMinimo ? (
+                  <Text style={estilos.erro}>
+                    Este cupom vale em compras a partir de R${" "}
+                    {cupomAplicado.minimo}. O desconto volta quando a sacola
+                    atingir esse valor.
+                  </Text>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <View style={estilos.cupom}>
+                  <TextInput
+                    value={codigoCupom}
+                    onChangeText={setCodigoCupom}
+                    placeholder="Seu cupom"
+                    placeholderTextColor={Extra.mudo}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    style={estilos.cupomInput}
+                    onSubmitEditing={() => aplicarCupom()}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => aplicarCupom()}
+                    hitSlop={8}
+                  >
+                    <Text style={estilos.cupomAplicar}>Aplicar</Text>
+                  </Pressable>
+                </View>
+                {erroCupom ? (
+                  <Text style={estilos.erro}>{erroCupom}</Text>
+                ) : null}
+
+                {cuponsDisponiveis.length > 0 ? (
+                  <View style={estilos.cuponsLista}>
+                    <Text style={estilos.nota}>
+                      Seus cupons do Clube Folha:
+                    </Text>
+                    {cuponsDisponiveis.map((c) => (
+                      <Pressable
+                        key={c.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Aplicar cupom ${c.codigo}`}
+                        onPress={() => aplicarCupom(c.codigo)}
+                        style={({ pressed }) => [
+                          estilos.cupomOpcao,
+                          pressed && estilos.pressionado,
+                        ]}
+                      >
+                        <Text style={estilos.cupomOpcaoTitulo}>
+                          R$ {c.desconto} OFF • {c.codigo}
+                        </Text>
+                        <Text style={estilos.nota}>
+                          Compras a partir de R$ {c.minimo} • válido até{" "}
+                          {new Date(c.expiraEm).toLocaleDateString("pt-BR")}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+              </>
+            )}
 
             <Pressable accessibilityRole="link" onPress={abrirClubeFolha}>
               <Text style={estilos.link}>
@@ -732,6 +793,34 @@ const estilos = StyleSheet.create({
     color: Cores.floresta,
     fontFamily: Fontes.textoSemibold,
     fontSize: 14,
+  },
+  cupomAtivo: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    backgroundColor: Extra.branco,
+    paddingHorizontal: 14,
+    minHeight: 46,
+  },
+  cupomAtivoTexto: {
+    flex: 1,
+    color: Cores.floresta,
+    fontFamily: Fontes.textoSemibold,
+    fontSize: 13,
+  },
+  cuponsLista: { gap: 8 },
+  cupomOpcao: {
+    borderWidth: 1,
+    borderColor: Extra.linha,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  cupomOpcaoTitulo: {
+    color: Cores.floresta,
+    fontFamily: Fontes.textoSemibold,
+    fontSize: 13,
   },
   erro: { color: Extra.erro, fontFamily: Fontes.texto, fontSize: 12 },
   link: {

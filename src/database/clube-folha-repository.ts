@@ -22,3 +22,13 @@ export async function listarResgates(): Promise<Resgate[]> {
 export async function salvarResgate(resgate: Resgate): Promise<void> {
   resgates = [resgate, ...resgates];
 }
+
+/** Marca o cupom como usado (chamado quando o pedido é pago). */
+export async function marcarResgateUsado(
+  id: string,
+  quando: Date = new Date(),
+): Promise<void> {
+  resgates = resgates.map((r) =>
+    r.id === id ? { ...r, usadoEm: quando.toISOString() } : r,
+  );
+}

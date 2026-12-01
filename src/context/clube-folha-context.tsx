@@ -15,17 +15,27 @@ import { useUsuario } from "@/context/usuario-context";
 import {
     carregarMarcos,
     listarResgates,
+    marcarResgateUsado,
     salvarResgate,
 } from "@/database/clube-folha-repository";
 import { listarPedidos } from "@/database/pedidos-repository";
 import {
+    calcularDescontoCupom,
     calcularSaldo,
     criarResgate,
+    cupomDisponivel,
     montarMissoes,
     montarProgresso,
     proximoCupom,
+    validarCupom,
 } from "@/services/clube-folha-service";
-import type { Cupom, Missao, Progresso, Resgate } from "@/types/clube-folha";
+import type {
+    Cupom,
+    Missao,
+    Progresso,
+    Resgate,
+    ResultadoCupom,
+} from "@/types/clube-folha";
 import type { Pedido } from "@/types/pedido";
 
 type ClubeFolhaContextType = {
@@ -38,27 +48,23 @@ type ClubeFolhaContextType = {
   /** Gasta folhas e devolve o cupom criado. Lança erro se o saldo não bastar. */
   resgatar: (cupom: Cupom) => Promise<Resgate>;
   recarregar: () => Promise<void>;
+
+  /** Cupons resgatados que ainda podem ser usados (não consumidos e na validade). */
+  cuponsDisponiveis: Resgate[];
+  /** Cupom aplicado no carrinho (null se nenhum). Vale um por pedido. */
+  cupomAplicado: Resgate | null;
+  /** Valida o código digitado e, se for válido, aplica no carrinho. */
+  aplicarCupom: (codigo: string, subtotal: number) => ResultadoCupom;
+  removerCupom: () => void;
+  /** Desconto em reais para este subtotal (0 se não houver cupom ou o mínimo não for atingido). */
+  descontoDoCupom: (subtotal: number) => number;
+  /** Marca o cupom aplicado como usado. Chamar quando o pedido for pago. */
+  consumirCupom: () => Promise<void>;
 };
 
 const ClubeFolhaContext = createContext<ClubeFolhaContextType | null>(null);
 
-const MARCOS_VAZIOS = {
-  primeiroDesapego: false,
-  avaliou: false,
-  convidou: false,
-  enviouReparo: false,
-};
-
-type Marcos = typeof MARCOS_VAZIOS;
-
-type DadosClube = {
-  pedidos: Pedido[];
-  marcos: Marcos;
-  resgates: Resgate[];
-};
-
-/** Só lê os dados (não mexe em estado). */
-async function lerDados(): Promise<DadosClube> {
+async function carregarTudo() {
   const [pedidos, marcos, resgates] = await Promise.all([
     listarPedidos(),
     carregarMarcos(),
@@ -67,39 +73,25 @@ async function lerDados(): Promise<DadosClube> {
   return { pedidos, marcos, resgates };
 }
 
+const MARCOS_VAZIOS = {
+  primeiroDesapego: false,
+  avaliou: false,
+  convidou: false,
+  enviouReparo: false,
+};
+
 export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
   const { usuario } = useUsuario();
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
-  const [marcos, setMarcos] = useState<Marcos>(MARCOS_VAZIOS);
+  const [marcos, setMarcos] = useState(MARCOS_VAZIOS);
   const [resgates, setResgates] = useState<Resgate[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [codigoAplicado, setCodigoAplicado] = useState<string | null>(null);
 
-  // Carga inicial. O setState fica só dentro dos callbacks assíncronos
-  // (.then/.catch/.finally), que é o que a regra react-hooks/set-state-in-effect permite.
-  useEffect(() => {
-    let cancelado = false;
-    lerDados()
-      .then((d) => {
-        if (cancelado) return;
-        setPedidos(d.pedidos);
-        setMarcos(d.marcos);
-        setResgates(d.resgates);
-      })
-      .catch((e) => {
-        console.log("Clube Folha: erro ao carregar", e);
-      })
-      .finally(() => {
-        if (!cancelado) setCarregando(false);
-      });
-    return () => {
-      cancelado = true;
-    };
-  }, []);
-
-  // Recarga manual (chamada por eventos, não por efeito).
+  // Recarga manual (ex.: ao abrir a tela do clube). Chamada por eventos, nunca direto num effect.
   const recarregar = useCallback(async () => {
     try {
-      const d = await lerDados();
+      const d = await carregarTudo();
       setPedidos(d.pedidos);
       setMarcos(d.marcos);
       setResgates(d.resgates);
@@ -108,6 +100,25 @@ export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
     } finally {
       setCarregando(false);
     }
+  }, []);
+
+  // Carga inicial. setState só dentro dos callbacks assíncronos (regra set-state-in-effect).
+  useEffect(() => {
+    let ativo = true;
+    carregarTudo()
+      .then((d) => {
+        if (!ativo) return;
+        setPedidos(d.pedidos);
+        setMarcos(d.marcos);
+        setResgates(d.resgates);
+      })
+      .catch((e: unknown) => console.log("Clube Folha: erro ao carregar", e))
+      .finally(() => {
+        if (ativo) setCarregando(false);
+      });
+    return () => {
+      ativo = false;
+    };
   }, []);
 
   const progresso = useMemo(
@@ -134,29 +145,55 @@ export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
     [saldo],
   );
 
-  const valor = useMemo<ClubeFolhaContextType>(
-    () => ({
-      carregando,
-      progresso,
-      missoes,
-      saldo,
-      proximo,
-      resgates,
-      resgatar,
-      recarregar,
-    }),
-    [
-      carregando,
-      progresso,
-      missoes,
-      saldo,
-      proximo,
-      resgates,
-      resgatar,
-      recarregar,
-    ],
+  const cuponsDisponiveis = useMemo(
+    () => resgates.filter((r) => cupomDisponivel(r)),
+    [resgates],
+  );
+  // Derivado do código: se o cupom for consumido ou expirar, deixa de contar sozinho.
+  const cupomAplicado = useMemo(
+    () => cuponsDisponiveis.find((r) => r.codigo === codigoAplicado) ?? null,
+    [cuponsDisponiveis, codigoAplicado],
   );
 
+  const aplicarCupom = useCallback(
+    (codigo: string, subtotal: number): ResultadoCupom => {
+      const resultado = validarCupom(codigo, resgates, subtotal);
+      if (resultado.ok) setCodigoAplicado(resultado.resgate.codigo);
+      return resultado;
+    },
+    [resgates],
+  );
+
+  const removerCupom = useCallback(() => setCodigoAplicado(null), []);
+
+  const descontoDoCupom = useCallback(
+    (subtotal: number) => calcularDescontoCupom(cupomAplicado, subtotal),
+    [cupomAplicado],
+  );
+
+  const consumirCupom = useCallback(async () => {
+    if (!cupomAplicado) return;
+    await marcarResgateUsado(cupomAplicado.id);
+    setResgates(await listarResgates());
+    setCodigoAplicado(null);
+  }, [cupomAplicado]);
+
+  const valor: ClubeFolhaContextType = {
+    carregando,
+    progresso,
+    missoes,
+    saldo,
+    proximo,
+    resgates,
+    resgatar,
+    recarregar,
+    cuponsDisponiveis,
+    cupomAplicado,
+    aplicarCupom,
+    removerCupom,
+    descontoDoCupom,
+    consumirCupom,
+  };
   return (
     <ClubeFolhaContext.Provider value={valor}>
       {children}
