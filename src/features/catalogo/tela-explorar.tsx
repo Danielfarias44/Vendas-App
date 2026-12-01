@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BarraBusca } from '@/components/barra-busca';
@@ -8,6 +8,7 @@ import { EstadoCarregando } from '@/components/estado-carregando';
 import { EstadoErro } from '@/components/estado-erro';
 import { ProdutoCard } from '@/components/produto-card';
 import { Cores, Fontes } from '@/constants/tema';
+import { CATEGORIAS } from '@/features/catalogo/categorias';
 import { useOrientacao } from '@/hooks/use-orientacao';
 import { useProdutos } from '@/hooks/use-produtos';
 
@@ -39,6 +40,15 @@ export default function TelaExplorar() {
         </Pressable>
         <Text style={estilos.titulo}>Explorar</Text>
         <BarraBusca onBuscar={aoBuscar} />
+         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={estilos.chips}>
+          {CATEGORIAS.map((categoria) => (
+            <Link key={categoria.slug} href={{ pathname: '/categoria/[categoria]', params: {categoria: categoria.slug} }} asChild>
+              <Pressable style={estilos.chip}>
+                <Text style={estilos.chipTexto}>{categoria.nome}</Text>
+              </Pressable>
+            </Link>
+          ))}
+         </ScrollView>
       </View>
 
       <FlatList
@@ -69,4 +79,7 @@ const estilos = StyleSheet.create({
   linha: { gap: 16 },
   rodape: { paddingVertical: 20 },
   vazio: { paddingVertical: 28, color: Cores.textoSecundario, fontFamily: Fontes.texto, fontSize: 16 },
+  chips: { gap: 8 },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1, borderColor: Cores.floresta },
+  chipTexto: { color: Cores.floresta, fontFamily: Fontes.textoMedio, fontSize: 14 },
 });
