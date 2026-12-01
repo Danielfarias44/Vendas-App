@@ -12,10 +12,17 @@ export async function listarItens(): Promise<ItemCarrinho[]> {
       dados: string;
     }>('SELECT produto_id, quantidade, dados FROM carrinho');
 
-    return linhas.map((linha) => ({
+    const ids = linhas.map((linha) => linha.produto_id);
+    const indisponiveis = ids.length ? await banco.getAllAsync<{ produto_id: number }>(
+      `SELECT produto_id FROM estoque_local WHERE disponivel = 0 AND produto_id IN (${ids.map(() => '?').join(',')})`, ...ids,
+    ) : [];
+    const vendidos = new Set(indisponiveis.map((linha) => linha.produto_id));
+    const itens = linhas.filter((linha) => !vendidos.has(linha.produto_id)).map((linha) => ({
       produto: JSON.parse(linha.dados) as Produto,
       quantidade: linha.quantidade,
     }));
+    if (vendidos.size) await banco.runAsync(`DELETE FROM carrinho WHERE produto_id IN (${[...vendidos].map(() => '?').join(',')})`, ...vendidos);
+    return itens;
   } catch (erro) {
     console.error('Não foi possível listar os itens do carrinho:', erro);
     throw new Error('Não foi possível listar os itens do carrinho.');

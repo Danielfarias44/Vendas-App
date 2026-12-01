@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { EstadoCarregando } from "@/components/estado-carregando";
 import { EstadoErro } from "@/components/estado-erro";
@@ -16,9 +16,10 @@ export default function DetalheProduto() {
   const router = useRouter();
   const { produto, carregando, erro, tentarNovamente } = useProduto(Number(id));
   const { telaLarga, largura } = useOrientacao();
-  const { itens, adicionar } = useCarrinho();
+  const { itens, adicionar, carregando: carregandoCarrinho } = useCarrinho();
   const [favorito, setFavorito] = useState(false);
-  useEffect(() => { let ativo = true; if (Number.isFinite(Number(id))) ehFavorito(Number(id)).then((v) => { if (ativo) setFavorito(v); }).catch(() => {}); return () => { ativo = false; }; }, [id]);
+  const atualizarFavorito = useCallback(() => { let ativo = true; if (Number.isFinite(Number(id))) ehFavorito(Number(id)).then((v) => { if (ativo) setFavorito(v); }).catch(() => {}); return () => { ativo = false; }; }, [id]);
+  useEffect(() => atualizarFavorito(), [atualizarFavorito]);
 
   if (carregando) return <EstadoCarregando />;
   if (erro)
@@ -81,7 +82,7 @@ export default function DetalheProduto() {
           <Text style={estilos.selo}>PEÇA ÚNICA · SEGUNDA VIDA</Text>
           <Pressable accessibilityRole="button" onPress={async () => { try { setFavorito(await alternarFavorito(produto)); } catch (e) { Alert.alert('Erro nos favoritos', e instanceof Error ? e.message : 'Tente novamente.'); } }} style={estilos.favorito}><Text style={estilos.favoritoTexto}>{favorito ? '♥ Remover dos favoritos' : '♡ Guardar nos favoritos'}</Text></Pressable>
           <Text style={estilos.descricao}>{produto.descricao}</Text>
-          {noCarrinho ? (
+          {carregandoCarrinho ? <Text style={estilos.avisoBotao}>Verificando sua sacola…</Text> : noCarrinho ? (
             <>
               <Pressable
                 accessibilityRole="button"

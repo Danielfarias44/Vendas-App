@@ -30,7 +30,7 @@ export function montarProgresso(
     // Perfil completo = nome, e-mail e endereço preenchidos.
     perfilCompleto: !!(usuario?.nome && usuario?.email && usuario?.endereco),
     // No checkout acadêmico local, pedido concluído é o evento que libera folhas.
-    comprasConcluidas: pedidos.filter((p) => p.status === "pago").length,
+    comprasConcluidas: pedidos.filter((p) => p.status === "pago" || p.status === "concluido").length,
   };
 }
 
@@ -75,7 +75,7 @@ export function montarMissoes(p: Progresso): Missao[] {
     {
       id: "desapego",
       titulo: "Seu primeiro desapego",
-      descricao: "Publique sua primeira peça aprovada.",
+    descricao: "Publique sua primeira peça no catálogo de demonstração.",
       folhas: FOLHAS_PRIMEIRO_DESAPEGO,
       concluida: p.primeiroDesapego,
       acao: { tipo: "rota", rotulo: "Publicar peça", destino: "/vender" },
@@ -95,7 +95,7 @@ export function montarMissoes(p: Progresso): Missao[] {
     {
       id: "avaliacao",
       titulo: "Compartilhe sua experiência",
-      descricao: "Avalie uma compra recebida. Uma vez.",
+      descricao: "Avalie sua experiência com o protótipo. Uma vez.",
       folhas: FOLHAS_AVALIACAO,
       concluida: p.avaliou,
       acao: {

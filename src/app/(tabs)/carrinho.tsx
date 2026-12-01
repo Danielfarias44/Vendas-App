@@ -1,3 +1,7 @@
+// Sacola: itens do banco, consulta de CEP para demonstrar frete e registro local do pedido.
+// Usa tokens de tema compartilhados; estado do carrinho fica nos providers e repositórios.
+// Cupom: vem dos cupons resgatados no Clube Folha (useClubeFolha); o desconto é abatido do total.
+import { Image } from "expo-image";
 import { Link, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -15,6 +19,7 @@ import { EstadoCarregando } from "@/components/estado-carregando";
 import { EstadoErro } from "@/components/estado-erro";
 import { FRETE_PADRAO } from "@/constants/frete";
 import { useCarrinho } from "@/context/carrinho-context";
+import { alternarFavorito, ehFavorito } from "@/database/favoritos-repository";
 import { useClubeFolha } from "@/context/clube-folha-context";
 import { useUsuario } from "@/context/usuario-context";
 import { alternarFavorito } from "@/database/favoritos-repository";
@@ -135,7 +140,7 @@ export default function TelaCarrinho() {
   function moverParaFavoritos(produto: Produto) {
     void (async () => {
       try {
-        await alternarFavorito(produto);
+        if (!(await ehFavorito(produto.id))) await alternarFavorito(produto);
         remover(produto.id);
       } catch (e) {
         Alert.alert(
@@ -259,6 +264,127 @@ export default function TelaCarrinho() {
               onConfirmarCep={confirmarCep}
               onAlternarEdicao={() => setEditandoCep((atual) => !atual)}
             />
+            <LinhaValor
+              rotulo={
+                cupomAplicado
+                  ? `Descontos (${cupomAplicado.codigo})`
+                  : "Descontos"
+              }
+              valor={desconto > 0 ? `− ${brl(desconto)}` : "—"}
+            />
+            <View style={estilos.divisor} />
+            <LinhaValor rotulo="Total" valor={brl(totalFinal)} forte />
+
+            {/* Cupom do Clube Folha */}
+            {cupomAplicado ? (
+              <>
+                <View style={estilos.cupomAtivo}>
+                  <Text style={estilos.cupomAtivoTexto}>
+                    Cupom {cupomAplicado.codigo} aplicado
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={retirarCupom}
+                    hitSlop={8}
+                  >
+                    <Text style={estilos.cupomAplicar}>Remover</Text>
+                  </Pressable>
+                </View>
+                {abaixoDoMinimo ? (
+                  <Text style={estilos.erro}>
+                    Este cupom vale em compras a partir de R${" "}
+                    {cupomAplicado.minimo}. O desconto volta quando a sacola
+                    atingir esse valor.
+                  </Text>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <View style={estilos.cupom}>
+                  <TextInput
+                    value={codigoCupom}
+                    onChangeText={setCodigoCupom}
+                    placeholder="Seu cupom"
+                    placeholderTextColor={Extra.mudo}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    style={estilos.cupomInput}
+                    onSubmitEditing={() => aplicarCupom()}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => aplicarCupom()}
+                    hitSlop={8}
+                  >
+                    <Text style={estilos.cupomAplicar}>Aplicar</Text>
+                  </Pressable>
+                </View>
+                {erroCupom ? (
+                  <Text style={estilos.erro}>{erroCupom}</Text>
+                ) : null}
+
+                {cuponsDisponiveis.length > 0 ? (
+                  <View style={estilos.cuponsLista}>
+                    <Text style={estilos.nota}>
+                      Seus cupons do Clube Folha:
+                    </Text>
+                    {cuponsDisponiveis.map((c) => (
+                      <Pressable
+                        key={c.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Aplicar cupom ${c.codigo}`}
+                        onPress={() => aplicarCupom(c.codigo)}
+                        style={({ pressed }) => [
+                          estilos.cupomOpcao,
+                          pressed && estilos.pressionado,
+                        ]}
+                      >
+                        <Text style={estilos.cupomOpcaoTitulo}>
+                          R$ {c.desconto} OFF • {c.codigo}
+                        </Text>
+                        <Text style={estilos.nota}>
+                          Compras a partir de R$ {c.minimo} • válido até{" "}
+                          {new Date(c.expiraEm).toLocaleDateString("pt-BR")}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+              </>
+            )}
+
+            <Pressable accessibilityRole="link" onPress={abrirClubeFolha}>
+              <Text style={estilos.link}>
+                Você tem {saldo} {saldo === 1 ? "folha" : "folhas"}. Resgate um
+                cupom no Clube Folha.
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !podeContinuar }}
+              disabled={!podeContinuar}
+              onPress={() => router.push("/checkout")}
+              style={({ pressed }) => [
+                estilos.primario,
+                estilos.primarioCheio,
+                !podeContinuar && estilos.desabilitado,
+                pressed && estilos.pressionado,
+              ]}
+            >
+              <Text style={estilos.textoPrimario}>
+              Continuar para revisar pedido
+              </Text>
+            </Pressable>
+            {!podeContinuar && !consultandoCep ? (
+              <Text style={estilos.nota}>
+                Informe um CEP válido para continuar.
+              </Text>
+            ) : null}
+
+            <Text style={estilos.nota}>
+              Você ganhará {FOLHAS_POR_COMPRA} folhas ao registrar o pedido de demonstração.
+            </Text>
           </View>
 
           <ResumoCarrinho

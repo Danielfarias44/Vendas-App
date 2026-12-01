@@ -14,7 +14,7 @@ import {
 } from "@/services/anuncio-service";
 import { publicarProduto } from "@/services/publicacao-service";
 import { comprimirImagem } from "@/utils/imagem";
-import { carregarRascunho, salvarRascunho as salvarRascunhoNoBanco } from '@/database/rascunhos.repository';
+import { carregarRascunho, salvarRascunho as salvarRascunhoNoBanco, limparRascunho } from '@/database/rascunhos.repository';
 import type { DadosAnuncio, ErrosAnuncio, Etapa } from "@/types/anuncio";
 
 const DADOS_INICIAIS: DadosAnuncio = {
@@ -43,7 +43,7 @@ export function useAnuncioForm() {
 
   useEffect(() => {
     let ativo = true;
-    carregarRascunho().then((rascunho) => { if (ativo && rascunho) setDados(rascunho); }).catch((erro) => { console.warn('Não foi possível carregar o rascunho:', erro); }).finally(() => { if (ativo) setCarregandoRascunho(false); });
+    carregarRascunho().then((rascunho) => { if (ativo && rascunho) setDados((atual) => atual === DADOS_INICIAIS ? rascunho : atual); }).catch((erro) => { console.warn('Não foi possível carregar o rascunho:', erro); }).finally(() => { if (ativo) setCarregandoRascunho(false); });
     return () => { ativo = false; };
   }, []);
 
@@ -115,7 +115,8 @@ export function useAnuncioForm() {
     try {
       setPublicando(true);
       await publicarProduto(montarProduto(dados));
-      Alert.alert("Anúncio enviado", "Sua peça foi enviada para publicação.", [
+      await limparRascunho();
+      Alert.alert("Peça publicada", "Seu anúncio já está no catálogo de demonstração e pode ser comprado uma única vez.", [
         { text: "OK", onPress: () => router.replace("/") },
       ]);
     } catch (erro) {

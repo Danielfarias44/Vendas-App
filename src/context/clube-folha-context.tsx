@@ -15,7 +15,7 @@ import {
     carregarMarcos,
     listarResgates,
     marcarResgateUsado,
-    salvarResgate,
+    resgatarCupomAtomico,
 } from "@/database/clube-folha-repository";
 import { listarPedidos } from "@/database/pedidos-repository";
 import {
@@ -137,7 +137,7 @@ export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
       if (saldo < cupom.folhas)
         throw new Error("Saldo de folhas insuficiente.");
       const resgate = criarResgate(cupom);
-      await salvarResgate(resgate);
+      await resgatarCupomAtomico(resgate, cupom.folhas);
       setResgates((atual) => [resgate, ...atual]);
       return resgate;
     },

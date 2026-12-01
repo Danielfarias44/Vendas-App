@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Cores, Fontes } from '@/constants/tema';
+import { CATEGORIAS } from '@/features/catalogo/categorias';
 
 type Propriedades = { onBuscar: (texto: string) => void };
 
@@ -26,8 +27,7 @@ export function CabecalhoHome({ onBuscar }: Propriedades) {
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={estilos.links} accessibilityLabel="Navegação principal">
           <Link href="/explorar" style={estilos.linkAtivo}>Novidades</Link>
-          <Link href={{ pathname: '/categoria/[categoria]', params: { categoria: 'roupas' } }} style={estilos.link}>Roupas</Link>
-          <Link href={{ pathname: '/categoria/[categoria]', params: { categoria: 'vintage' } }} style={estilos.link}>Vintage</Link>
+          {CATEGORIAS.slice(0, 2).map(({ nome, slug }) => <Link key={slug} href={{ pathname: '/categoria/[categoria]', params: { categoria: slug } }} style={estilos.link}>{nome}</Link>)}
           <Link href="/clube-folha" style={estilos.link}>Clube Folha</Link>
         </ScrollView>
 

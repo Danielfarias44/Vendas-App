@@ -22,6 +22,41 @@ export async function salvarPedido(pedido: Pedido): Promise<void> {
   }
 }
 
+/** Confirma pedido, baixa o estoque único, consome o cupom e limpa a sacola atomicamente. */
+export async function finalizarPedido(pedido: Pedido, resgateId?: string): Promise<void> {
+  if (!pedido.itens.length || pedido.itens.some((item) => item.quantidade !== 1)) throw new Error('O pedido contém uma quantidade de peças inválida.');
+  const banco = obterBanco();
+  await banco.withTransactionAsync(async () => {
+    for (const item of pedido.itens) {
+      const id = item.produto.id;
+      if (id < 0) {
+        const anuncio = await banco.getFirstAsync<{ id: number }>('SELECT id FROM anuncios WHERE id = ?', -id);
+        if (!anuncio) throw new Error(`“${item.produto.titulo}” não está mais disponível no catálogo.`);
+      }
+      await banco.runAsync('INSERT OR IGNORE INTO estoque_local (produto_id, disponivel) VALUES (?, 1)', id);
+      const estoque = await banco.runAsync('UPDATE estoque_local SET disponivel = 0, pedido_id = ? WHERE produto_id = ? AND disponivel = 1', pedido.id, id);
+      if (estoque.changes !== 1) throw new Error(`“${item.produto.titulo}” já foi vendida. Remova a peça da sacola para continuar.`);
+    }
+
+    await banco.runAsync(
+      `INSERT INTO pedidos (id, itens, total, forma_pagamento, status, criado_em) VALUES (?, ?, ?, ?, ?, ?)`,
+      pedido.id, JSON.stringify(pedido.itens), pedido.total, pedido.formaPagamento, pedido.status, pedido.criadoEm,
+    );
+
+    if (resgateId) {
+      const linha = await banco.getFirstAsync<{ dados: string }>('SELECT dados FROM resgates WHERE id = ?', resgateId);
+      if (!linha) throw new Error('O cupom não está mais disponível. Atualize a sacola e tente novamente.');
+      const resgate = JSON.parse(linha.dados) as { usadoEm?: string; expiraEm?: string; minimo: number; desconto: number };
+      const subtotal = pedido.itens.reduce((soma, item) => soma + item.produto.preco, 0);
+      if (resgate.usadoEm || (resgate.expiraEm && Date.parse(resgate.expiraEm) <= Date.now()) || subtotal < resgate.minimo || pedido.desconto !== resgate.desconto) {
+        throw new Error('O cupom não pode mais ser usado neste pedido. Atualize a sacola e tente novamente.');
+      }
+      await banco.runAsync('UPDATE resgates SET dados = ? WHERE id = ?', JSON.stringify({ ...resgate, usadoEm: pedido.criadoEm }), resgateId);
+    }
+    await banco.runAsync('DELETE FROM carrinho');
+  });
+}
+
 export async function listarPedidos(): Promise<Pedido[]> {
   try {
     const banco = obterBanco();

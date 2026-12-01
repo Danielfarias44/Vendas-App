@@ -29,7 +29,10 @@ export async function lerProdutosDoCache(): Promise<Produto[]> {
       'SELECT id, dados FROM cache_produtos',
     );
 
-    return linhas.map((linha) => JSON.parse(linha.dados) as Produto);
+    const produtos = linhas.map((linha) => JSON.parse(linha.dados) as Produto);
+    const vendidos = await banco.getAllAsync<{ produto_id: number }>('SELECT produto_id FROM estoque_local WHERE disponivel = 0');
+    const idsVendidos = new Set(vendidos.map((linha) => linha.produto_id));
+    return produtos.filter((produto) => !idsVendidos.has(produto.id));
   } catch (erro) {
     console.error('Não foi possível ler os produtos do cache:', erro);
     throw new Error('Não foi possível ler os produtos do cache.');

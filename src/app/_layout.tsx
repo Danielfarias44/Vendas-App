@@ -9,7 +9,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 
 import { EstadoErro } from "@/components/estado-erro";
 import { LimiteDeErro } from "@/components/limite-de-erro";
@@ -31,19 +31,15 @@ export default function RootLayout() {
     PlayfairDisplay_600SemiBold,
   });
   const [bancoPronto, setBancoPronto] = useState(false);
-  const [erroBanco, setErroBanco] = useState(false);
+  const [erroBanco, setErroBanco] = useState<string | null>(null);
 
   const prepararBanco = useCallback(async () => {
-    setErroBanco(false);
-    if (Platform.OS === "web") {
-      setBancoPronto(true);
-      return;
-    }
+    setErroBanco(null);
     try {
       await iniciarBanco();
       setBancoPronto(true);
-    } catch {
-      setErroBanco(true);
+    } catch (erro) {
+      setErroBanco(erro instanceof Error ? erro.message : 'Não foi possível iniciar o banco de dados local.');
     }
   }, []);
 
@@ -54,7 +50,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     const fontesProntas = fontesCarregadas || Boolean(erroFontes);
-    if (fontesProntas && (bancoPronto || erroBanco))
+    if (fontesProntas && (bancoPronto || erroBanco !== null))
       void SplashScreen.hideAsync();
   }, [bancoPronto, erroBanco, erroFontes, fontesCarregadas]);
 
@@ -70,7 +66,7 @@ export default function RootLayout() {
         }}
       >
         <EstadoErro
-          mensagem="Não foi possível iniciar o banco de dados local."
+          mensagem={erroBanco}
           onTentarNovamente={() => void prepararBanco()}
         />
       </View>

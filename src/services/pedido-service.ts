@@ -13,13 +13,19 @@ type DadosPedido = {
 
 /** Cria um pedido local para registro no SQLite. */
 export function criarPedido(dados: DadosPedido, agora = new Date()): Pedido {
+  if (!dados.itens.length || dados.itens.some((item) => item.quantidade !== 1)) {
+    throw new Error('O pedido precisa conter peças únicas válidas.');
+  }
+  if (!Number.isFinite(dados.total) || dados.total <= 0 || dados.desconto < 0 || dados.frete < 0) {
+    throw new Error('Os valores do pedido são inválidos.');
+  }
   const comCupom = dados.desconto > 0;
   return {
-    id: String(agora.getTime()),
+    id: `${agora.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
     itens: dados.itens,
     total: dados.total,
     formaPagamento: dados.formaPagamento,
-    status: "pago",
+    status: "concluido",
     criadoEm: agora.toISOString(),
     frete: dados.frete,
     desconto: comCupom ? dados.desconto : undefined,
