@@ -1,9 +1,8 @@
-// Carrinho: lista de itens (useCarrinho), total e botão "Continuar para pagamento" → /checkout.
-// Segue o padrão da TelaPlanejada: tokens de @/constants/tema, etiqueta + título (header), conteúdo limitado e centralizado.
-// Usa: EstadoCarregando, EstadoErro e BarraBusca (filtra itens do carrinho).
+// Carrinho: itens do banco (useCarrinho), entrega por CEP (BrasilAPI), total e botão → /checkout.
+// Segue o padrão da TelaPlanejada: tokens de @/constants/tema, etiqueta + título (header), conteúdo centralizado.
 import { Image } from "expo-image";
 import { Link, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -15,13 +14,16 @@ import {
   useWindowDimensions,
 } from "react-native";
 
+import { consultarCep, mensagemDeErroApi, type EnderecoCep } from "@/api";
 import { BarraBusca } from "@/components/barra-busca";
 import { EstadoCarregando } from "@/components/estado-carregando";
 import { EstadoErro } from "@/components/estado-erro";
 import { Cores, Fontes } from "@/constants/tema";
 import { useCarrinho } from "@/context/carrinho-context";
+import { useClubeFolha } from "@/context/clube-folha-context";
+import { useUsuario } from "@/context/usuario-context";
 
-// TODO(tema): estes tokens eu ainda não vi em Cores (tema.ts). Trocar pelos nomes reais, ou adicionar lá.
+// TODO(tema): estes tokens ainda não existem em Cores (tema.ts). Trocar pelos nomes reais, ou adicionar lá.
 const Extra = {
   painel: "#E8E3D6", // bege do resumo do pedido
   linha: "#DDD8CB", // bordas
@@ -30,14 +32,12 @@ const Extra = {
   erro: "#9A3B2E",
 };
 
-// TODO(frete): trocar por cálculo real a partir do CEP do usuário.
+// Não existe API de frete no projeto: valor fixo até haver uma regra/serviço (cobrado só com CEP válido).
 const FRETE_PADRAO = 18.9;
 const PRAZO_FRETE = "Em até 7 dias úteis";
-// TODO(endereço): vir do usuário logado (usuario-context).
-const ENTREGA_MOCK = { cidade: "São Paulo", cep: "01310-100" };
-// TODO(cupom): validar no backend / tabela de cupons.
+// TODO(cupom): sem fonte real de cupons (ver Resgate/Cupom em types/clube-folha).
 const CUPONS_MOCK: Record<string, number> = { FOLHA10: 0.1 };
-// TODO(clube folha): regra real de pontos.
+// TODO(clube folha): regra real de pontos por compra (services/clube-folha-service).
 const FOLHAS_POR_COMPRA = 50;
 
 const brl = (valor: number) =>
@@ -46,9 +46,22 @@ const brl = (valor: number) =>
     .replace(".", ",")
     .replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 
-/* ------------------------------------------------------------------ */
-/* Tela                                                                */
-/* ------------------------------------------------------------------ */
+const formatarCep = (digitos: string) =>
+  `${digitos.slice(0, 5)}-${digitos.slice(5)}`;
+const rotuloCategoria = (categoria: string) => categoria.replace(/-/g, " ");
+
+/** Procura um CEP dentro do texto livre do endereço do usuário. */
+function extrairCep(texto?: string): string | null {
+  const achado = texto?.match(/\b(\d{5})-?(\d{3})\b/);
+  return achado ? achado[1] + achado[2] : null;
+}
+
+type ResultadoCep = {
+  cep: string; // 8 dígitos consultados
+  endereco: EnderecoCep | null;
+  erro: string | null;
+};
+
 export default function TelaCarrinho() {
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -65,6 +78,8 @@ export default function TelaCarrinho() {
     remover,
     alterarQuantidade,
   } = useCarrinho();
+  const { usuario } = useUsuario();
+  const { saldo } = useClubeFolha();
 
   const [busca, setBusca] = useState("");
   const [codigoCupom, setCodigoCupom] = useState("");
@@ -74,6 +89,46 @@ export default function TelaCarrinho() {
   } | null>(null);
   const [erroCupom, setErroCupom] = useState<string | null>(null);
 
+  // CEP: o escolhido na tela tem prioridade; senão tenta o CEP que consta no endereço do usuário.
+  const cepDoUsuario = useMemo(
+    () => extrairCep(usuario?.endereco),
+    [usuario?.endereco],
+  );
+  const [cepEscolhido, setCepEscolhido] = useState<string | null>(null);
+  const cepAtivo = cepEscolhido ?? cepDoUsuario;
+  const [resultadoCep, setResultadoCep] = useState<ResultadoCep | null>(null);
+  const [editandoCep, setEditandoCep] = useState(false);
+  const [cepDigitado, setCepDigitado] = useState("");
+  const [erroCepEntrada, setErroCepEntrada] = useState<string | null>(null);
+
+  // Consulta o CEP na BrasilAPI. setState só em callbacks assíncronos (regra set-state-in-effect).
+  useEffect(() => {
+    if (!cepAtivo) return;
+    let cancelado = false;
+    consultarCep(cepAtivo)
+      .then((endereco) => {
+        if (!cancelado)
+          setResultadoCep({ cep: cepAtivo, endereco, erro: null });
+      })
+      .catch((e: unknown) => {
+        if (!cancelado)
+          setResultadoCep({
+            cep: cepAtivo,
+            endereco: null,
+            erro: mensagemDeErroApi(e),
+          });
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [cepAtivo]);
+
+  const resultadoAtual =
+    resultadoCep && resultadoCep.cep === cepAtivo ? resultadoCep : null;
+  const endereco = resultadoAtual?.endereco ?? null;
+  const erroCep = resultadoAtual?.erro ?? null;
+  const consultandoCep = cepAtivo !== null && resultadoAtual === null;
+
   // Filtro da barra de busca (só afeta a lista; o resumo considera o carrinho inteiro).
   const visiveis = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -82,9 +137,21 @@ export default function TelaCarrinho() {
       : itens;
   }, [itens, busca]);
 
-  const frete = itens.length > 0 ? FRETE_PADRAO : 0;
+  const frete = endereco ? FRETE_PADRAO : null;
   const desconto = cupom ? subtotal * cupom.percentual : 0;
-  const totalFinal = subtotal + frete - desconto;
+  const totalFinal = subtotal + (frete ?? 0) - desconto;
+  const podeContinuar = endereco !== null;
+
+  function confirmarCep() {
+    const digitos = cepDigitado.replace(/\D/g, "");
+    if (digitos.length !== 8) {
+      setErroCepEntrada("Informe os 8 dígitos do CEP.");
+      return;
+    }
+    setErroCepEntrada(null);
+    setCepEscolhido(digitos);
+    setEditandoCep(false);
+  }
 
   function aplicarCupom() {
     const codigo = codigoCupom.trim().toUpperCase();
@@ -99,18 +166,16 @@ export default function TelaCarrinho() {
   }
 
   function moverParaFavoritos() {
-    // TODO: favoritos-repository.adicionarFavorito(produto.id) + remover(produto.id) do carrinho.
-    Alert.alert("Em breve", "Favoritos ainda não está disponível.");
-  }
-
-  function alterarCep() {
-    // TODO: modal de CEP + serviço de frete.
-    Alert.alert("Em breve", "A alteração de CEP ainda não está disponível.");
+    // TODO: favoritos-repository (adicionar favorito) + remover(produto.id) do carrinho.
+    Alert.alert("Em breve", "Favoritos ainda não está disponível neste fluxo.");
   }
 
   function abrirClubeFolha() {
-    // TODO: rota/tela do Clube Folha.
-    Alert.alert("Em breve", "O Clube Folha ainda não está disponível.");
+    // TODO: navegar para a tela do Clube Folha (rota ainda não confirmada).
+    Alert.alert(
+      "Em breve",
+      "Abra o Clube Folha pelo menu para resgatar cupons.",
+    );
   }
 
   /* --------------------------- Carregando --------------------------- */
@@ -207,83 +272,151 @@ export default function TelaCarrinho() {
                 Nenhuma peça da sacola corresponde a “{busca.trim()}”.
               </Text>
             ) : (
-              visiveis.map(({ produto, quantidade }) => (
-                <View key={produto.id} style={estilos.item}>
-                  <Image
-                    source={{ uri: produto.thumbnail }}
-                    style={estilos.foto}
-                    contentFit="cover"
-                    transition={200}
-                  />
-                  <View style={estilos.itemInfo}>
-                    <Text style={estilos.categoria}>{produto.categoria}</Text>
-                    <Text style={estilos.nomeItem} numberOfLines={2}>
-                      {produto.titulo}
-                    </Text>
-                    <Text style={estilos.precoItem}>{brl(produto.preco)}</Text>
+              visiveis.map(({ produto, quantidade }) => {
+                const detalhes = [
+                  produto.marca,
+                  produto.tamanho,
+                  produto.estado,
+                ]
+                  .filter(Boolean)
+                  .join(" • ");
+                return (
+                  <View key={produto.id} style={estilos.item}>
+                    <Image
+                      source={{ uri: produto.thumbnail }}
+                      style={estilos.foto}
+                      contentFit="cover"
+                      transition={200}
+                    />
+                    <View style={estilos.itemInfo}>
+                      <Text style={estilos.categoria}>
+                        {rotuloCategoria(produto.categoria)}
+                      </Text>
+                      <Text style={estilos.nomeItem} numberOfLines={2}>
+                        {produto.titulo}
+                      </Text>
+                      {detalhes ? (
+                        <Text style={estilos.detalhes}>{detalhes}</Text>
+                      ) : null}
+                      <Text style={estilos.precoItem}>
+                        {brl(produto.preco)}
+                      </Text>
 
-                    <View style={estilos.quantidade}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Diminuir quantidade"
-                        hitSlop={8}
-                        onPress={() =>
-                          quantidade > 1
-                            ? alterarQuantidade(produto.id, quantidade - 1)
-                            : remover(produto.id)
-                        }
-                        style={({ pressed }) => pressed && estilos.pressionado}
-                      >
-                        <Text style={estilos.qtdBotao}>−</Text>
-                      </Pressable>
-                      <Text style={estilos.qtdNumero}>{quantidade}</Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Aumentar quantidade"
-                        hitSlop={8}
-                        onPress={() =>
-                          alterarQuantidade(produto.id, quantidade + 1)
-                        }
-                        style={({ pressed }) => pressed && estilos.pressionado}
-                      >
-                        <Text style={estilos.qtdBotao}>+</Text>
-                      </Pressable>
-                    </View>
+                      <View style={estilos.quantidade}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Diminuir quantidade"
+                          hitSlop={8}
+                          onPress={() =>
+                            alterarQuantidade(produto.id, quantidade - 1)
+                          }
+                          style={({ pressed }) =>
+                            pressed && estilos.pressionado
+                          }
+                        >
+                          <Text style={estilos.qtdBotao}>−</Text>
+                        </Pressable>
+                        <Text style={estilos.qtdNumero}>{quantidade}</Text>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Aumentar quantidade"
+                          hitSlop={8}
+                          onPress={() =>
+                            alterarQuantidade(produto.id, quantidade + 1)
+                          }
+                          style={({ pressed }) =>
+                            pressed && estilos.pressionado
+                          }
+                        >
+                          <Text style={estilos.qtdBotao}>+</Text>
+                        </Pressable>
+                      </View>
 
-                    <View style={estilos.acoesItem}>
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={moverParaFavoritos}
-                        hitSlop={8}
-                      >
-                        <Text style={estilos.acao}>Mover para favoritos</Text>
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => remover(produto.id)}
-                        hitSlop={8}
-                      >
-                        <Text style={estilos.acao}>Remover</Text>
-                      </Pressable>
+                      <View style={estilos.acoesItem}>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={moverParaFavoritos}
+                          hitSlop={8}
+                        >
+                          <Text style={estilos.acao}>Mover para favoritos</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => remover(produto.id)}
+                          hitSlop={8}
+                        >
+                          <Text style={estilos.acao}>Remover</Text>
+                        </Pressable>
+                      </View>
                     </View>
                   </View>
-                </View>
-              ))
+                );
+              })
             )}
 
+            {/* Entrega */}
             <View style={estilos.entrega}>
-              <Text style={estilos.entregaTitulo}>
-                Entrega em {ENTREGA_MOCK.cidade} — {ENTREGA_MOCK.cep}
-              </Text>
-              <Text style={estilos.detalhes}>
-                Frete padrão: {brl(FRETE_PADRAO)} • {PRAZO_FRETE}
-              </Text>
+              {consultandoCep ? (
+                <Text style={estilos.detalhes}>Consultando CEP…</Text>
+              ) : endereco && cepAtivo ? (
+                <>
+                  <Text style={estilos.entregaTitulo}>
+                    Entrega em {endereco.cidade}/{endereco.estado} —{" "}
+                    {formatarCep(cepAtivo)}
+                  </Text>
+                  <Text style={estilos.detalhes}>
+                    {endereco.rua}, {endereco.bairro}
+                  </Text>
+                  <Text style={estilos.detalhes}>
+                    Frete padrão: {brl(FRETE_PADRAO)} • {PRAZO_FRETE}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text style={estilos.entregaTitulo}>
+                    Informe seu CEP para calcular a entrega
+                  </Text>
+                  {erroCep ? <Text style={estilos.erro}>{erroCep}</Text> : null}
+                </>
+              )}
+
+              {editandoCep ? (
+                <View style={estilos.cepLinha}>
+                  <TextInput
+                    value={cepDigitado}
+                    onChangeText={setCepDigitado}
+                    placeholder="00000-000"
+                    placeholderTextColor={Extra.mudo}
+                    keyboardType="number-pad"
+                    maxLength={9}
+                    style={estilos.cepInput}
+                    onSubmitEditing={confirmarCep}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={confirmarCep}
+                    hitSlop={8}
+                  >
+                    <Text style={estilos.cupomAplicar}>Consultar</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {erroCepEntrada ? (
+                <Text style={estilos.erro}>{erroCepEntrada}</Text>
+              ) : null}
+
               <Pressable
                 accessibilityRole="button"
-                onPress={alterarCep}
+                onPress={() => setEditandoCep((v) => !v)}
                 hitSlop={8}
               >
-                <Text style={estilos.acao}>Alterar CEP</Text>
+                <Text style={estilos.acao}>
+                  {editandoCep
+                    ? "Cancelar"
+                    : cepAtivo
+                      ? "Alterar CEP"
+                      : "Informar CEP"}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -295,7 +428,10 @@ export default function TelaCarrinho() {
             </Text>
 
             <LinhaValor rotulo="Subtotal" valor={brl(subtotal)} />
-            <LinhaValor rotulo="Frete" valor={brl(frete)} />
+            <LinhaValor
+              rotulo="Frete"
+              valor={frete === null ? "A calcular" : brl(frete)}
+            />
             <LinhaValor
               rotulo={cupom ? `Descontos (${cupom.codigo})` : "Descontos"}
               valor={desconto > 0 ? `− ${brl(desconto)}` : "—"}
@@ -326,16 +462,20 @@ export default function TelaCarrinho() {
 
             <Pressable accessibilityRole="link" onPress={abrirClubeFolha}>
               <Text style={estilos.link}>
-                Tem folhas? Resgate um cupom no Clube Folha.
+                Você tem {saldo} {saldo === 1 ? "folha" : "folhas"}. Resgate um
+                cupom no Clube Folha.
               </Text>
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: !podeContinuar }}
+              disabled={!podeContinuar}
               onPress={() => router.push("/checkout")}
               style={({ pressed }) => [
                 estilos.primario,
                 estilos.primarioCheio,
+                !podeContinuar && estilos.desabilitado,
                 pressed && estilos.pressionado,
               ]}
             >
@@ -343,6 +483,11 @@ export default function TelaCarrinho() {
                 Continuar para pagamento
               </Text>
             </Pressable>
+            {!podeContinuar && !consultandoCep ? (
+              <Text style={estilos.nota}>
+                Informe um CEP válido para continuar.
+              </Text>
+            ) : null}
 
             <Text style={estilos.nota}>
               Você ganhará {FOLHAS_POR_COMPRA} folhas após a entrega.
@@ -438,6 +583,7 @@ const estilos = StyleSheet.create({
     fontSize: 15,
   },
   pressionado: { opacity: 0.72 },
+  desabilitado: { opacity: 0.4 },
 
   colunas: { gap: 28, marginTop: 28 },
   colunasLarga: { flexDirection: "row", alignItems: "flex-start" },
@@ -528,13 +674,26 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderColor: Extra.linha,
     padding: 16,
-    gap: 6,
+    gap: 8,
     marginTop: 4,
   },
   entregaTitulo: {
     color: Cores.floresta,
     fontFamily: Fontes.textoSemibold,
     fontSize: 15,
+  },
+  cepLinha: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Extra.branco,
+    paddingHorizontal: 14,
+    minHeight: 44,
+  },
+  cepInput: {
+    flex: 1,
+    color: Cores.carvao,
+    fontFamily: Fontes.texto,
+    fontSize: 14,
   },
 
   resumo: { backgroundColor: Extra.painel, padding: 20, gap: 14 },

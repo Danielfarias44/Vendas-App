@@ -15,6 +15,7 @@ import { EstadoErro } from "@/components/estado-erro";
 import { LimiteDeErro } from "@/components/limite-de-erro";
 import { Cores } from "@/constants/tema";
 import { CarrinhoProvider } from "@/context/carrinho-context";
+import { ClubeFolhaProvider } from "@/context/clube-folha-context";
 import { UsuarioProvider } from "@/context/usuario-context";
 import { iniciarBanco } from "@/database/db";
 
@@ -76,71 +77,74 @@ export default function RootLayout() {
     );
   }
 
+  // Ordem dos providers: o ClubeFolhaProvider usa useUsuario(), então fica DENTRO do UsuarioProvider.
   return (
     <LimiteDeErro>
       <UsuarioProvider>
-        <CarrinhoProvider>
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              contentStyle: { backgroundColor: Cores.offWhite },
-            }}
-          >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="explorar"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="busca"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="categoria/[categoria]"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="produto/[id]"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="favoritos"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="clube-folha"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="vender"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="sobre"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="ajuda"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="trocas-e-devolucoes"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="checkout"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="pedido-confirmado"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-            <Stack.Screen
-              name="meus-pedidos"
-              options={{ headerShown: false, animation: "fade_from_bottom" }}
-            />
-          </Stack>
-        </CarrinhoProvider>
+        <ClubeFolhaProvider>
+          <CarrinhoProvider>
+            <StatusBar style="dark" />
+            <Stack
+              screenOptions={{
+                contentStyle: { backgroundColor: Cores.offWhite },
+              }}
+            >
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="explorar"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="busca"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="categoria/[categoria]"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="produto/[id]"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="favoritos"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="clube-folha"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="vender"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="sobre"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="ajuda"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="trocas-e-devolucoes"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="checkout"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="pedido-confirmado"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+              <Stack.Screen
+                name="meus-pedidos"
+                options={{ headerShown: false, animation: "fade_from_bottom" }}
+              />
+            </Stack>
+          </CarrinhoProvider>
+        </ClubeFolhaProvider>
       </UsuarioProvider>
     </LimiteDeErro>
   );

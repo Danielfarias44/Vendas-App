@@ -1,5 +1,7 @@
-// Estado global do carrinho. VERSÃO DE TESTE: tudo em memória, iniciando com dados mock.
-// TODO: trocar por carrinho-repository (carregar do banco ao iniciar e persistir cada ação).
+// Estado global do carrinho, sincronizado com o banco (carrinho-repository).
+// Regra: atualiza o estado na hora (a tela reage rápido) e persiste no banco em seguida.
+// Se salvar falhar, o estado é restaurado a partir do banco para não ficar dessincronizado.
+// Requer: iniciarBanco() concluído ANTES deste Provider ser montado (ver src/app/_layout.tsx).
 import {
   createContext,
   useCallback,
@@ -10,14 +12,15 @@ import {
   type ReactNode,
 } from "react";
 
-import { ITENS_CARRINHO_MOCK } from "@/constants/mock-carrinho";
+import {
+  adicionarItem,
+  alterarQuantidade as alterarQuantidadeNoBanco,
+  limparCarrinho,
+  listarItens,
+  removerItem,
+} from "@/database/carrinho-repository";
 import type { ItemCarrinho } from "@/types/carrinho";
 import type { Produto } from "@/types/produto";
-
-// Flags de teste
-const USAR_MOCK = true; // false → carrinho vazio
-const ATRASO_MS = 700; // simula o tempo de leitura do banco (0 para desligar)
-const SIMULAR_ERRO = false; // true → 1ª carga falha; "Tentar novamente" funciona
 
 type CarrinhoContextType = {
   itens: ItemCarrinho[];
@@ -34,13 +37,7 @@ type CarrinhoContextType = {
 
 const CarrinhoContext = createContext<CarrinhoContextType | null>(null);
 
-/** Só lê os itens salvos (não mexe em estado). */
-async function lerItensSalvos(tentativa: number): Promise<ItemCarrinho[]> {
-  // TODO: return listarItens();  (carrinho-repository)
-  await new Promise((r) => setTimeout(r, ATRASO_MS));
-  if (SIMULAR_ERRO && tentativa === 0) throw new Error("falha simulada");
-  return USAR_MOCK ? ITENS_CARRINHO_MOCK : [];
-}
+const MENSAGEM_PADRAO = "Não foi possível carregar seu carrinho.";
 
 export function CarrinhoProvider({ children }: { children: ReactNode }) {
   const [itens, setItens] = useState<ItemCarrinho[]>([]);
@@ -48,17 +45,18 @@ export function CarrinhoProvider({ children }: { children: ReactNode }) {
   const [erro, setErro] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
 
-  // O setState fica só dentro dos callbacks assíncronos (.then/.catch/.finally),
-  // que é o que a regra react-hooks/set-state-in-effect permite.
-  // Para recarregar, mudamos "tentativa" e o efeito roda de novo.
+  // Carrega os itens do banco ao iniciar (e a cada "Tentar novamente").
+  // O setState fica só dentro dos callbacks assíncronos, que é o que a regra
+  // react-hooks/set-state-in-effect permite.
   useEffect(() => {
     let cancelado = false;
-    lerItensSalvos(tentativa)
+    listarItens()
       .then((lista) => {
         if (!cancelado) setItens(lista);
       })
-      .catch(() => {
-        if (!cancelado) setErro("Não foi possível carregar seu carrinho.");
+      .catch((e: unknown) => {
+        if (!cancelado)
+          setErro(e instanceof Error ? e.message : MENSAGEM_PADRAO);
       })
       .finally(() => {
         if (!cancelado) setCarregando(false);
@@ -74,37 +72,64 @@ export function CarrinhoProvider({ children }: { children: ReactNode }) {
     setTentativa((t) => t + 1);
   }, []);
 
-  const adicionar = useCallback((produto: Produto) => {
-    setItens((atual) => {
-      const existe = atual.some((i) => i.produto.id === produto.id);
-      return existe
-        ? atual.map((i) =>
-            i.produto.id === produto.id
-              ? { ...i, quantidade: i.quantidade + 1 }
-              : i,
-          )
-        : [...atual, { produto, quantidade: 1 }];
+  // Roda a gravação no banco; se falhar, volta ao que está salvo.
+  const persistir = useCallback((acao: () => Promise<void>) => {
+    acao().catch((e: unknown) => {
+      console.error("Carrinho: falha ao salvar, restaurando do banco.", e);
+      listarItens()
+        .then(setItens)
+        .catch(() =>
+          setErro("Não foi possível salvar as alterações do carrinho."),
+        );
     });
   }, []);
 
-  const remover = useCallback((produtoId: number) => {
-    setItens((atual) => atual.filter((i) => i.produto.id !== produtoId));
-  }, []);
+  const adicionar = useCallback(
+    (produto: Produto) => {
+      setItens((atual) => {
+        const existe = atual.some((i) => i.produto.id === produto.id);
+        return existe
+          ? atual.map((i) =>
+              i.produto.id === produto.id
+                ? { ...i, quantidade: i.quantidade + 1 }
+                : i,
+            )
+          : [...atual, { produto, quantidade: 1 }];
+      });
+      persistir(() => adicionarItem(produto, 1));
+    },
+    [persistir],
+  );
+
+  const remover = useCallback(
+    (produtoId: number) => {
+      setItens((atual) => atual.filter((i) => i.produto.id !== produtoId));
+      persistir(() => removerItem(produtoId));
+    },
+    [persistir],
+  );
 
   const alterarQuantidade = useCallback(
     (produtoId: number, quantidade: number) => {
+      if (quantidade <= 0) {
+        setItens((atual) => atual.filter((i) => i.produto.id !== produtoId));
+        persistir(() => removerItem(produtoId));
+        return;
+      }
       setItens((atual) =>
-        quantidade <= 0
-          ? atual.filter((i) => i.produto.id !== produtoId)
-          : atual.map((i) =>
-              i.produto.id === produtoId ? { ...i, quantidade } : i,
-            ),
+        atual.map((i) =>
+          i.produto.id === produtoId ? { ...i, quantidade } : i,
+        ),
       );
+      persistir(() => alterarQuantidadeNoBanco(produtoId, quantidade));
     },
-    [],
+    [persistir],
   );
 
-  const limpar = useCallback(() => setItens([]), []);
+  const limpar = useCallback(() => {
+    setItens([]);
+    persistir(() => limparCarrinho());
+  }, [persistir]);
 
   const total = useMemo(
     () => itens.reduce((soma, i) => soma + i.produto.preco * i.quantidade, 0),
