@@ -1,6 +1,7 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 let banco: SQLiteDatabase | null = null;
+let inicializacao: Promise<void> | null = null;
 
 export function obterBanco(): SQLiteDatabase {
   if (!banco) {
@@ -10,12 +11,12 @@ export function obterBanco(): SQLiteDatabase {
 }
 
 export async function iniciarBanco(): Promise<void> {
-  try {
-    if (!banco) {
-      banco = await openDatabaseAsync('vendas.db');
-    }
-
-    await banco.execAsync(`
+  if (inicializacao) return inicializacao;
+  inicializacao = (async () => {
+    let conexao: SQLiteDatabase | null = banco;
+    try {
+      conexao ??= await openDatabaseAsync('vendas.db');
+      await conexao.execAsync(`
       CREATE TABLE IF NOT EXISTS carrinho (
         produto_id INTEGER PRIMARY KEY,
         quantidade INTEGER NOT NULL,
@@ -75,8 +76,14 @@ export async function iniciarBanco(): Promise<void> {
 
       UPDATE carrinho SET quantidade = 1;
     `);
-  } catch (erro) {
-    console.error('Não foi possível iniciar o banco de dados:', erro);
-    throw new Error('Não foi possível iniciar o banco de dados.');
-  }
+      banco = conexao;
+    } catch (erro) {
+      banco = null;
+      inicializacao = null;
+      console.error('Não foi possível iniciar o banco de dados:', erro);
+      const detalhe = erro instanceof Error ? erro.message : String(erro);
+      throw new Error(`Não foi possível iniciar o banco de dados: ${detalhe}`);
+    }
+  })();
+  return inicializacao;
 }
