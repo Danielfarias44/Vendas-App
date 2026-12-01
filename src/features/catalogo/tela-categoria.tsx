@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,6 +8,8 @@ import { EstadoErro } from '@/components/estado-erro';
 import { ProdutoCard } from '@/components/produto-card';
 import { Cores, Fontes } from '@/constants/tema';
 import { nomeDaCategoria } from '@/features/catalogo/categorias';
+import { filtrarProdutos, SEM_FILTROS, temFiltroAtivo, type Filtros } from '@/features/catalogo/filtros';
+import { FiltrosProdutos } from '@/features/catalogo/filtros-produtos';
 import { useOrientacao } from '@/hooks/use-orientacao';
 import { useProdutosDaCategoria } from '@/hooks/use-produtos-categoria';
 
@@ -14,12 +17,18 @@ export default function TelaCategoria() {
   const { categoria } = useLocalSearchParams<{ categoria: string }>();
   const { produtos, carregando, erro, tentarNovamente } = useProdutosDaCategoria(categoria);
   const { colunas, larguraConteudo } = useOrientacao();
+  const [filtros, setFiltros] = useState<Filtros>(SEM_FILTROS);
+
+  const visiveis = filtrarProdutos(produtos, filtros);
 
   const larguraCartao = Math.floor((larguraConteudo - 40 - 16 * (colunas - 1)) / colunas);
 
   function renderizarVazio() {
     if (carregando) return <EstadoCarregando />;
     if (erro) return <EstadoErro mensagem={erro} onTentarNovamente={tentarNovamente} />;
+    if (temFiltroAtivo(filtros) && produtos.length > 0) {
+      return <Text style={estilos.vazio}>Nenhuma peça com esses filtros.</Text>;
+    }
     return <Text style={estilos.vazio}>Nenhuma peça nesta categoria.</Text>;
   }
 
@@ -30,11 +39,12 @@ export default function TelaCategoria() {
           <Text style={estilos.voltarTexto}>← Voltar</Text>
         </Pressable>
         <Text style={estilos.titulo}>{nomeDaCategoria(categoria)}</Text>
+        <FiltrosProdutos filtros={filtros} onMudar={setFiltros} />
       </View>
 
       <FlatList
         key={colunas}
-        data={produtos}
+        data={visiveis}
         numColumns={colunas}
         keyExtractor={(produto) => String(produto.id)}
         renderItem={({ item }) => <ProdutoCard produto={item} largura={larguraCartao} />}

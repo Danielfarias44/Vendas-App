@@ -1,5 +1,5 @@
 import { Link, router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,13 +9,25 @@ import { EstadoErro } from '@/components/estado-erro';
 import { ProdutoCard } from '@/components/produto-card';
 import { Cores, Fontes } from '@/constants/tema';
 import { CATEGORIAS } from '@/features/catalogo/categorias';
+import { filtrarProdutos, SEM_FILTROS, temFiltroAtivo, type Filtros } from '@/features/catalogo/filtros';
+import { FiltrosProdutos } from '@/features/catalogo/filtros-produtos';
 import { useOrientacao } from '@/hooks/use-orientacao';
 import { useProdutos } from '@/hooks/use-produtos';
 
 export default function TelaExplorar() {
-  const { produtos, carregando, carregandoMais, erro, carregarMais, buscar } = useProdutos();
+  const { produtos, carregando, carregandoMais, erro, temMais, carregarMais, buscar } = useProdutos();
   const { colunas, larguraConteudo } = useOrientacao();
   const [termo, setTermo] = useState('');
+  const [filtros, setFiltros] = useState<Filtros>(SEM_FILTROS);
+
+  const filtroAtivo = temFiltroAtivo(filtros);
+  const visiveis = filtrarProdutos(produtos, filtros);
+
+  useEffect(() => {
+    if (filtroAtivo && visiveis.length < 6 && temMais && !carregando && !carregandoMais && !erro) {
+      void carregarMais();
+    }
+  }, [filtroAtivo, visiveis.length, temMais, carregando, carregandoMais, erro, carregarMais]);
 
   const larguraCartao = Math.floor((larguraConteudo - 40 - 16 * (colunas - 1)) / colunas);
 
@@ -29,6 +41,9 @@ export default function TelaExplorar() {
     function renderizarVazio() {
     if (carregando) return <EstadoCarregando />;
     if (erro) return <EstadoErro mensagem={erro} onTentarNovamente={() => void buscar(termo)} />;
+    if (filtroAtivo && produtos.length > 0) {
+      return <Text style={estilos.vazio}>Nenhuma peça com esses filtros.</Text>;
+    }
     return <Text style={estilos.vazio}>Nenhuma peça encontrada.</Text>;
   }
 
@@ -49,11 +64,12 @@ export default function TelaExplorar() {
             </Link>
           ))}
          </ScrollView>
+        <FiltrosProdutos filtros={filtros} onMudar={setFiltros} />
       </View>
 
       <FlatList
         key={colunas}
-        data={produtos}
+        data={visiveis}
         numColumns={colunas}
         keyExtractor={(produto) => String(produto.id)}
         renderItem={({ item }) => <ProdutoCard produto={item} largura={larguraCartao} />}

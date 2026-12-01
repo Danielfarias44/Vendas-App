@@ -2,6 +2,7 @@ import type { PaginaProdutos, Produto } from '@/types/produto';
 import { get } from './client';
 import { ApiError } from './erros';
 import { obterBanco } from '@/database/db';
+import { estadoDoProduto } from '@/features/catalogo/estados';
 
 interface DummyProdutoDTO {
   id: number;
@@ -51,6 +52,7 @@ function converterProduto(dto: DummyProdutoDTO): Produto {
     preco: Math.round(dto.price * FATOR_PRECO_BRECHO * 100) / 100,
     categoria: dto.category,
     marca: dto.brand,
+    estado: estadoDoProduto(dto.id),
     thumbnail: dto.thumbnail,
     imagens: dto.images ?? [],
     avaliacao: dto.rating,
