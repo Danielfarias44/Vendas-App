@@ -1,7 +1,7 @@
 // Estado e ações do formulário de anúncio (tela Vender). A tela e os componentes só exibem.
 import * as ImagePicker from "expo-image-picker"; // npx expo install expo-image-picker
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 
 import { MAX_FOTOS, MAX_MB } from "@/constants/vender";
@@ -14,7 +14,7 @@ import {
 } from "@/services/anuncio-service";
 import { publicarProduto } from "@/services/publicacao-service";
 import { comprimirImagem } from "@/utils/imagem";
-import { carregarRascunho, salvarRascunho as salvarRascunhoNoBanco, limparRascunho } from '@/database/rascunhos.repository';
+import { carregarRascunho, salvarRascunho as salvarRascunhoNoBanco } from '@/database/rascunhos.repository';
 import type { DadosAnuncio, ErrosAnuncio, Etapa } from "@/types/anuncio";
 
 const DADOS_INICIAIS: DadosAnuncio = {
@@ -40,6 +40,7 @@ export function useAnuncioForm() {
   const [publicando, setPublicando] = useState(false);
   const [processandoFotos, setProcessandoFotos] = useState(false);
   const [carregandoRascunho, setCarregandoRascunho] = useState(true);
+  const publicacaoEmCurso = useRef(false);
 
   useEffect(() => {
     let ativo = true;
@@ -112,10 +113,11 @@ export function useAnuncioForm() {
   }
 
   async function publicar() {
+    if (publicacaoEmCurso.current || publicando || processandoFotos || carregandoRascunho) return;
+    publicacaoEmCurso.current = true;
     try {
       setPublicando(true);
       await publicarProduto(montarProduto(dados));
-      await limparRascunho();
       Alert.alert("Peça publicada", "Seu anúncio já está no catálogo de demonstração e pode ser comprado uma única vez.", [
         { text: "OK", onPress: () => router.replace("/") },
       ]);
@@ -123,6 +125,7 @@ export function useAnuncioForm() {
       Alert.alert("Erro ao publicar", erro instanceof Error ? erro.message : "Não foi possível publicar agora. Tente novamente.");
     } finally {
       setPublicando(false);
+      publicacaoEmCurso.current = false;
     }
   }
 

@@ -17,7 +17,7 @@ async function salvarCacheSemBloquear(produtos: Produto[]) {
   }
 }
 
-export function useProdutos() {
+export function useProdutos(carregarAoMontar = true) {
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [carregandoMais, setCarregandoMais] = useState(false);
@@ -139,13 +139,13 @@ export function useProdutos() {
 
   useEffect(() => {
     montadoRef.current = true;
-    const temporizador = setTimeout(() => void atualizar(), 0);
+    const temporizador = carregarAoMontar ? setTimeout(() => void atualizar(), 0) : undefined;
     return () => {
-      clearTimeout(temporizador);
+      if (temporizador) clearTimeout(temporizador);
       montadoRef.current = false;
       requisicaoRef.current += 1;
     };
-  }, [atualizar]);
+  }, [atualizar, carregarAoMontar]);
 
   return { produtos, carregando, carregandoMais, erro, temMais, carregarMais, atualizar, buscar };
 }

@@ -280,7 +280,7 @@ export default function TelaCarrinho() {
             onAplicarCupom={aplicarCupom}
             onRetirarCupom={retirarCupom}
             onAbrirClubeFolha={abrirClubeFolha}
-            onContinuarPagamento={() => router.push("/checkout")}
+            onContinuarPagamento={() => router.push({ pathname: "/checkout", params: { cep: cepAtivo ?? "" } })}
           />
         </View>
       </View>
