@@ -1,5 +1,5 @@
 // Checkout de demonstração: registra pedido local, baixa estoque único e cupom atomicamente.
-import { Link, useRouter } from "expo-router";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import {
   Alert,
@@ -41,6 +41,8 @@ const FORMAS: { valor: FormaPagamento; rotulo: string; ajuda: string }[] = [
 
 export default function TelaCheckout() {
   const router = useRouter();
+  const { cep: cepParam } = useLocalSearchParams<{ cep?: string }>();
+  const cep = Array.isArray(cepParam) ? cepParam[0] : cepParam;
   const {
     itens,
     total: subtotal,
@@ -54,6 +56,16 @@ export default function TelaCheckout() {
   const [pagando, setPagando] = useState(false);
   const [finalizado, setFinalizado] = useState(false); // evita piscar "sacola vazia" ao esvaziar
   const enviando = useRef(false);
+
+  if (!cep || !/^\d{8}$/.test(cep)) {
+    return (
+      <View style={estilos.centro}>
+        <Text accessibilityRole="header" style={estilos.titulo}>Confirme seu CEP</Text>
+        <Text style={estilos.nota}>Volte à sacola e confirme o endereço de entrega antes de continuar.</Text>
+        <Link href="/(tabs)/carrinho" style={estilos.link}>Voltar à sacola</Link>
+      </View>
+    );
+  }
 
   // O carrinho só libera "Continuar" com CEP válido, então o frete padrão sempre se aplica aqui.
   const frete = FRETE_PADRAO;
@@ -82,10 +94,10 @@ export default function TelaCheckout() {
         pathname: "/pedido-confirmado",
         params: { id: pedido.id },
       });
-    } catch {
+    } catch (erro) {
       Alert.alert(
         "Erro",
-        "Não foi possível registrar o pedido. A sacola foi mantida; atualize e tente novamente.",
+        `${erro instanceof Error ? erro.message : "Não foi possível registrar o pedido."} A sacola foi mantida; atualize e tente novamente.`,
       );
     } finally {
       setPagando(false);

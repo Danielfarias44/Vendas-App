@@ -5,7 +5,7 @@ export async function listarFavoritos(): Promise<Produto[]> {
   try {
     const banco = obterBanco();
     const linhas = await banco.getAllAsync<{ produto_id: number; dados: string }>(
-      'SELECT produto_id, dados FROM favoritos',
+      'SELECT f.produto_id, f.dados FROM favoritos f LEFT JOIN estoque_local e ON e.produto_id = f.produto_id WHERE COALESCE(e.disponivel, 1) = 1',
     );
 
     return linhas.map((linha) => JSON.parse(linha.dados) as Produto);

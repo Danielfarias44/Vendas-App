@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,9 +13,14 @@ import { useOrientacao } from '@/hooks/use-orientacao';
 import { useProdutos } from '@/hooks/use-produtos';
 
 export default function TelaExplorar() {
-  const { produtos, carregando, carregandoMais, erro, carregarMais, buscar } = useProdutos();
+  const { produtos, carregando, carregandoMais, erro, temMais, carregarMais, atualizar, buscar } = useProdutos(false);
   const { colunas, larguraConteudo } = useOrientacao();
   const [termo, setTermo] = useState('');
+
+  useFocusEffect(useCallback(() => {
+    if (termo) void buscar(termo);
+    else void atualizar();
+  }, [atualizar, buscar, termo]));
 
   const larguraCartao = Math.floor((larguraConteudo - 40 - 16 * (colunas - 1)) / colunas);
 
@@ -60,7 +65,7 @@ export default function TelaExplorar() {
         columnWrapperStyle={colunas > 1 ? estilos.linha : undefined}
         contentContainerStyle={estilos.lista}
         ListEmptyComponent={renderizarVazio()}
-        onEndReached={() => void carregarMais()}
+        onEndReached={() => { if (!termo && temMais) void carregarMais(); }}
         onEndReachedThreshold={0.5}
         ListFooterComponent={carregandoMais ? <ActivityIndicator color={Cores.floresta} style={estilos.rodape} /> : undefined}
       />

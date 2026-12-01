@@ -94,13 +94,12 @@ export async function listarProdutos(pagina: number, porPagina = 20): Promise<Pa
   const locais = await anunciosDisponiveis();
   const remotoTotal = metadados.reduce((soma, item) => soma + item.total, 0);
   const total = remotoTotal + locais.length;
-  if (skip >= remotoTotal) {
-    const produtos = await listarLocaisPorPagina(skip - remotoTotal, porPagina);
-    const disponiveis = await filtrarVendidos(produtos);
-    return { produtos: disponiveis, total, temMais: skip + disponiveis.length < total };
-  }
+  const fimPagina = Math.min(total, skip + porPagina);
+  if (skip >= total) return { produtos: [], total, temMais: false };
+
+  const fimRemotoPagina = Math.min(fimPagina, remotoTotal);
+  const limiteRemoto = Math.max(0, fimRemotoPagina - skip);
   let cursor = 0;
-  const fim = Math.min(remotoTotal, skip + porPagina);
   const faixas: { categoria: string; quantidade: number; inicio: number }[] = [];
 
   // Traduz a página global em pequenos intervalos por categoria e só busca os produtos pedidos.
@@ -109,7 +108,7 @@ export async function listarProdutos(pagina: number, porPagina = 20): Promise<Pa
     const categoriaFim = cursor + meta.total;
     cursor = categoriaFim;
     const inicio = Math.max(skip, categoriaInicio);
-    const final = Math.min(fim, categoriaFim);
+    const final = Math.min(fimRemotoPagina, categoriaFim);
     if (inicio >= final) continue;
     const localSkip = inicio - categoriaInicio;
     faixas.push({
@@ -126,19 +125,19 @@ export async function listarProdutos(pagina: number, porPagina = 20): Promise<Pa
       ),
     ),
   );
-  const produtos = paginas.flatMap((pagina) =>
+  const produtosRemotos = paginas.flatMap((pagina) =>
     pagina.products.map(converterProduto),
   );
-
-  // Total exato por categoria para calcular temMais sem carregar as demais listas.
-  if (produtos.length < porPagina && skip + produtos.length >= remotoTotal) {
-    produtos.push(...await listarLocaisPorPagina(Math.max(0, skip + produtos.length - remotoTotal), porPagina - produtos.length));
-  }
-  const disponiveis = await filtrarVendidos(produtos);
+  const deslocamentoLocal = Math.max(0, skip - remotoTotal);
+  const locaisNaPagina = Math.max(0, fimPagina - Math.max(skip, remotoTotal));
+  const produtosLocais = locaisNaPagina > 0
+    ? await listarLocaisPorPagina(deslocamentoLocal, locaisNaPagina)
+    : [];
+  const disponiveis = await filtrarVendidos([...produtosRemotos.slice(0, limiteRemoto), ...produtosLocais]);
   return {
     produtos: disponiveis,
     total,
-    temMais: skip + disponiveis.length < total,
+    temMais: fimPagina < total,
   };
 }
 
