@@ -100,8 +100,8 @@ export async function listarProdutos(pagina: number, porPagina = 20): Promise<Pa
     return { produtos: disponiveis, total, temMais: skip + disponiveis.length < total };
   }
   let cursor = 0;
-  const produtos: Produto[] = [];
   const fim = Math.min(remotoTotal, skip + porPagina);
+  const faixas: { categoria: string; quantidade: number; inicio: number }[] = [];
 
   // Traduz a página global em pequenos intervalos por categoria e só busca os produtos pedidos.
   for (const meta of metadados) {
@@ -112,12 +112,23 @@ export async function listarProdutos(pagina: number, porPagina = 20): Promise<Pa
     const final = Math.min(fim, categoriaFim);
     if (inicio >= final) continue;
     const localSkip = inicio - categoriaInicio;
-    const quantidade = final - inicio;
-    const resultado = await get<DummyListaProdutosDTO>(
-      `/products/category/${encodeURIComponent(meta.categoria)}?limit=${quantidade}&skip=${localSkip}`,
-    );
-    produtos.push(...resultado.products.map(converterProduto));
+    faixas.push({
+      categoria: meta.categoria,
+      quantidade: final - inicio,
+      inicio: localSkip,
+    });
   }
+
+  const paginas = await Promise.all(
+    faixas.map(({ categoria, quantidade, inicio }) =>
+      get<DummyListaProdutosDTO>(
+        `/products/category/${encodeURIComponent(categoria)}?limit=${quantidade}&skip=${inicio}`,
+      ),
+    ),
+  );
+  const produtos = paginas.flatMap((pagina) =>
+    pagina.products.map(converterProduto),
+  );
 
   // Total exato por categoria para calcular temMais sem carregar as demais listas.
   if (produtos.length < porPagina && skip + produtos.length >= remotoTotal) {
