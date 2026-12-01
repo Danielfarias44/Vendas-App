@@ -11,8 +11,6 @@ export type Cupom = {
 export type Marcos = {
   primeiroDesapego: boolean; // 1ª peça publicada e aprovada
   avaliou: boolean; // avaliou uma compra recebida
-  convidou: boolean; // convite com 1ª compra entregue
-  enviouReparo: boolean; // reparo aprovado
 };
 
 export type Progresso = Marcos & {
@@ -21,11 +19,7 @@ export type Progresso = Marcos & {
 };
 
 /** O que acontece ao tocar no botão da missão (a tela é quem executa). */
-export type AcaoMissao = { rotulo: string } & (
-  | { tipo: "rota"; destino: Href }
-  | { tipo: "convidar" }
-  | { tipo: "em-breve"; mensagem: string }
-);
+export type AcaoMissao = { tipo: "rota"; rotulo: string; destino: Href };
 
 export type Missao = {
   id: string;

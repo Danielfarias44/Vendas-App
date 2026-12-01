@@ -6,12 +6,12 @@ import {
     Alert,
     Pressable,
     ScrollView,
-    Share,
     StyleSheet,
     Text,
     View,
     useWindowDimensions,
 } from "react-native";
+import { EstadoErro } from '@/components/estado-erro';
 
 import {
     CUPONS,
@@ -26,24 +26,7 @@ import type { AcaoMissao, Cupom, Missao } from "@/types/clube-folha";
 
 /* Ações de interface (navegar, compartilhar, avisar) */
 async function executarAcao(acao: AcaoMissao) {
-  switch (acao.tipo) {
-    case "rota":
-      router.push(acao.destino);
-      break;
-    case "convidar":
-      try {
-        // TODO: link de convite real, com código do usuário.
-        await Share.share({
-          message: "Venha para a Reveste: peças com história e um novo ciclo.",
-        });
-      } catch {
-        Alert.alert("Erro", "Não foi possível abrir o compartilhamento.");
-      }
-      break;
-    case "em-breve":
-      Alert.alert("Em breve", acao.mensagem);
-      break;
-  }
+  router.push(acao.destino);
 }
 
 /* Tela */
@@ -52,7 +35,7 @@ export default function ClubeFolha() {
   const larga = width >= 768;
 
   const { usuario } = useUsuario();
-  const { carregando, missoes, saldo, proximo, resgatar, recarregar } =
+  const { carregando, erro, missoes, saldo, proximo, resgatar, recarregar } =
     useClubeFolha();
 
   // O provider vive no layout raiz: recarrega ao abrir a tela para o saldo não ficar velho.
@@ -61,6 +44,7 @@ export default function ClubeFolha() {
       recarregar();
     }, [recarregar]),
   );
+  if (erro && !carregando) return <EstadoErro mensagem={erro} onTentarNovamente={() => void recarregar()} />;
 
   const meta = proximo?.folhas ?? CUPONS[CUPONS.length - 1].folhas;
   const pct = Math.min(100, Math.round((saldo / meta) * 100));

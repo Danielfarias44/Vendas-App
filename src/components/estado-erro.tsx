@@ -19,4 +19,4 @@ const estilos = StyleSheet.create({
   botao: { minHeight: 48, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: 18, backgroundColor: Cores.floresta },
   textoBotao: { color: Cores.offWhite, fontFamily: Fontes.textoSemibold, fontSize: 15 },
   pressionado: { opacity: 0.75 },
-});
+}); 

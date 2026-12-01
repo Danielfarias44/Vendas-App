@@ -57,7 +57,7 @@ export function useProdutos() {
     try {
       const pagina = await listarProdutos(1, PRODUTOS_POR_PAGINA);
       if (!montadoRef.current || requisicao !== requisicaoRef.current) return;
-      await salvarCacheSemBloquear(pagina.produtos);
+      void salvarCacheSemBloquear(pagina.produtos);
       setProdutos(pagina.produtos);
       setTemMais(pagina.temMais);
     } catch (erroApi) {
@@ -89,7 +89,7 @@ export function useProdutos() {
     try {
       const resultados = await buscarProdutos(termoLimpo);
       if (!montadoRef.current || requisicao !== requisicaoRef.current) return;
-      await salvarCacheSemBloquear(resultados);
+      void salvarCacheSemBloquear(resultados);
       setProdutos(resultados);
     } catch (erroApi) {
       if (!montadoRef.current || requisicao !== requisicaoRef.current) return;
@@ -118,7 +118,7 @@ export function useProdutos() {
     try {
       const pagina = await listarProdutos(proximaPagina, PRODUTOS_POR_PAGINA);
       if (!montadoRef.current || requisicao !== requisicaoRef.current) return;
-      await salvarCacheSemBloquear(pagina.produtos);
+      void salvarCacheSemBloquear(pagina.produtos);
       paginaRef.current = proximaPagina;
       setProdutos((atuais) => {
         const ids = new Set(atuais.map((produto) => produto.id));

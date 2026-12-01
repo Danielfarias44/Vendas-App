@@ -34,12 +34,13 @@ export function AnuncioFotos({ form }: { form: AnuncioForm }) {
         <Pressable
           accessibilityRole="button"
           onPress={form.escolherFotos}
+          disabled={form.processandoFotos}
           style={({ pressed }) => [
             estilos.adicionar,
             pressed && estilos.pressionado,
           ]}
         >
-          <Text style={estilos.adicionarTitulo}>+ Adicionar fotos</Text>
+          <Text style={estilos.adicionarTitulo}>{form.processandoFotos ? "Otimizando fotos…" : "+ Adicionar fotos"}</Text>
           <Text style={estilos.adicionarAjuda}>
             JPG ou PNG, até {MAX_MB} MB cada
           </Text>

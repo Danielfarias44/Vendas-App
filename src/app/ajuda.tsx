@@ -1,5 +1,2 @@
-import { TelaPlanejada } from '@/components/tela-planejada';
-
-export default function Ajuda() {
-  return <TelaPlanejada titulo="Como podemos ajudar?" descricao="As respostas sobre conta, compras, entregas e cuidado com as peças serão organizadas aqui." etiqueta="REVESTE  /  AJUDA" />;
-}
+import { TelaInformativa } from '@/components/tela-informativa';
+export default function Ajuda() { return <TelaInformativa titulo="Como podemos ajudar?" introducao="Encontre orientações para usar as principais áreas da Reveste." secoes={[{ titulo: 'Encontrar uma peça', texto: 'Use a busca para procurar por nome ou marca, navegue pelas categorias e abra um produto para ver descrição, imagens e preço.' }, { titulo: 'Sacola e pedidos', texto: 'A sacola e o histórico de pedidos ficam salvos localmente neste dispositivo. No checkout acadêmico, a confirmação registra um pedido de demonstração; não há cobrança real.' }, { titulo: 'Clube Folha', texto: 'Complete ações disponíveis no app para acumular folhas. Os resgates ficam armazenados no dispositivo e podem ser aplicados no checkout se o valor mínimo for atendido.' }, { titulo: 'Privacidade e dados', texto: 'Este protótipo salva dados de perfil, sacola e pedidos no armazenamento local do aparelho. Limpar os dados do app remove essas informações.' }]} />; }

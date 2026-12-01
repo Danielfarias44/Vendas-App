@@ -17,7 +17,7 @@ export function mensagemDeErroApi(erro: unknown): string {
   // 1. Timeout disparado pelo AbortController
   if (
     (erro instanceof ApiError && erro.tipo === 'TIMEOUT') ||
-    (erro instanceof DOMException && erro.name === 'AbortError')
+    (erro instanceof Error && erro.name === 'AbortError')
   ) {
     return 'A requisição demorou muito para responder. Verifique sua conexão e tente novamente.';
   }

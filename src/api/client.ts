@@ -48,7 +48,7 @@ export async function get<T>(caminho: string, timeoutMs = TIMEOUT_PADRAO_MS): Pr
 
       return (await response.json()) as T;
     } catch (erro) {
-      if (erro instanceof DOMException && erro.name === 'AbortError') {
+      if (erro instanceof Error && erro.name === 'AbortError') {
         ultimoErro = new ApiError('Tempo limite excedido.', undefined, 'TIMEOUT');
       } else if (erro instanceof ApiError) {
         ultimoErro = erro;

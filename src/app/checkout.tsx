@@ -35,7 +35,6 @@ const brl = (valor: number) =>
     .replace(".", ",")
     .replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 
-// TODO: dados do cartão e QR Code do Pix vêm do gateway quando o pagamento for real.
 const FORMAS: { valor: FormaPagamento; rotulo: string; ajuda: string }[] = [
   { valor: "pix", rotulo: "Pix", ajuda: "Aprovação na hora" },
   { valor: "cartao", rotulo: "Cartão de crédito", ajuda: "Em até 12x" },
@@ -49,7 +48,7 @@ export default function TelaCheckout() {
     total: subtotal,
     quantidadeTotal,
     carregando,
-    remover,
+    limpar,
   } = useCarrinho();
   const { cupomAplicado, descontoDoCupom, consumirCupom } = useClubeFolha();
 
@@ -84,8 +83,7 @@ export default function TelaCheckout() {
       });
       await salvarPedido(pedido);
       if (desconto > 0) await consumirCupom(); // dá baixa: o código não pode ser reutilizado
-      // TODO: trocar por um `limpar()` no carrinho-context, se a equipe criar.
-      await Promise.all(itens.map((i) => remover(i.produto.id)));
+      await limpar();
 
       setFinalizado(true);
       router.replace({
@@ -220,8 +218,7 @@ export default function TelaCheckout() {
             Você ganhará {FOLHAS_POR_COMPRA} folhas após a entrega.
           </Text>
           <Text style={estilos.nota}>
-            Pagamento protegido. Seu dinheiro fica seguro até a compra ser
-            concluída.
+            Protótipo acadêmico: esta confirmação é local e não realiza cobrança nem envia dados a uma instituição financeira.
           </Text>
         </View>
 

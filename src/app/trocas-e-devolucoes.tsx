@@ -1,5 +1,2 @@
-import { TelaPlanejada } from '@/components/tela-planejada';
-
-export default function TrocasEDevolucoes() {
-  return <TelaPlanejada titulo="Uma compra tranquila, do começo ao fim." descricao="As orientações de troca e devolução serão adicionadas aqui quando as regras do marketplace estiverem definidas." etiqueta="REVESTE  /  TROCAS E DEVOLUÇÕES" />;
-}
+import { TelaInformativa } from '@/components/tela-informativa';
+export default function TrocasEDevolucoes() { return <TelaInformativa titulo="Compras e cuidado com as peças." introducao="Este projeto acadêmico não realiza vendas nem entregas reais. As informações abaixo descrevem o comportamento do protótipo." secoes={[{ titulo: 'Pedidos de demonstração', texto: 'O checkout registra pedidos localmente para permitir apresentar o fluxo completo. A escolha de Pix, cartão ou boleto não envia dados a uma instituição financeira.' }, { titulo: 'Trocas e devoluções', texto: 'Como não há transação comercial real nem envio de produtos, não existe processamento de troca ou devolução dentro do app.' }, { titulo: 'Dúvidas', texto: 'Consulte a seção Ajuda para entender busca, sacola, pedidos e o Clube Folha.' }]} />; }

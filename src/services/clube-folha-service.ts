@@ -2,11 +2,9 @@
 import {
   CUPONS,
   FOLHAS_AVALIACAO,
-  FOLHAS_CONVITE,
   FOLHAS_PERFIL,
   FOLHAS_POR_COMPRA,
   FOLHAS_PRIMEIRO_DESAPEGO,
-  FOLHAS_REPARO,
   MAX_COMPRAS_PREMIADAS,
   VALIDADE_CUPOM_DIAS,
 } from "@/constants/clube-folha";
@@ -31,7 +29,7 @@ export function montarProgresso(
     ...marcos,
     // Perfil completo = nome, e-mail e endereço preenchidos.
     perfilCompleto: !!(usuario?.nome && usuario?.email && usuario?.endereco),
-    // TODO: StatusPedido não tem "entregue"; usando 'pago' por enquanto.
+    // No checkout acadêmico local, pedido concluído é o evento que libera folhas.
     comprasConcluidas: pedidos.filter((p) => p.status === "pago").length,
   };
 }
@@ -45,9 +43,7 @@ export function calcularFolhasGanhas(p: Progresso): number {
     (p.perfilCompleto ? FOLHAS_PERFIL : 0) +
     (p.primeiroDesapego ? FOLHAS_PRIMEIRO_DESAPEGO : 0) +
     comprasPremiadas(p) * FOLHAS_POR_COMPRA +
-    (p.avaliou ? FOLHAS_AVALIACAO : 0) +
-    (p.convidou ? FOLHAS_CONVITE : 0) +
-    (p.enviouReparo ? FOLHAS_REPARO : 0)
+    (p.avaliou ? FOLHAS_AVALIACAO : 0)
   );
 }
 
@@ -87,7 +83,7 @@ export function montarMissoes(p: Progresso): Missao[] {
     {
       id: "circular",
       titulo: "Faça circular",
-      descricao: `${FOLHAS_POR_COMPRA} folhas por compra entregue.`,
+      descricao: `${FOLHAS_POR_COMPRA} folhas por pedido concluído no app.`,
       folhas: FOLHAS_POR_COMPRA * MAX_COMPRAS_PREMIADAS,
       concluida: compras >= MAX_COMPRAS_PREMIADAS,
       status:
@@ -108,31 +104,10 @@ export function montarMissoes(p: Progresso): Missao[] {
         destino: "/meus-pedidos",
       },
     },
-    {
-      id: "convite",
-      titulo: "Convide para o movimento",
-      descricao: "Ganhe folhas na 1ª compra entregue do convite.",
-      folhas: FOLHAS_CONVITE,
-      concluida: p.convidou,
-      acao: { tipo: "convidar", rotulo: "Convidar alguém ↗" },
-    },
-    {
-      id: "reparo",
-      titulo: "Cuide antes de substituir",
-      descricao: "Envie o antes e depois de um reparo.",
-      folhas: FOLHAS_REPARO,
-      concluida: p.enviouReparo,
-      // TODO: tela/fluxo de envio de reparo.
-      acao: {
-        tipo: "em-breve",
-        rotulo: "Enviar meu reparo ↗",
-        mensagem: "O envio de reparos ainda não está disponível.",
-      },
-    },
   ];
 }
 
-/** Cria o cupom resgatado. TODO: o código real deve vir do backend. */
+/** Cria e identifica um resgate local, persistido no SQLite pelo repositório. */
 export function criarResgate(cupom: Cupom, agora = new Date()): Resgate {
   const expira = new Date(agora);
   expira.setDate(expira.getDate() + VALIDADE_CUPOM_DIAS);

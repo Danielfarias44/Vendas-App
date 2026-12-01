@@ -1,0 +1,7 @@
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Cores, Fontes } from '@/constants/tema';
+
+export function TelaInformativa({ titulo, introducao, secoes }: { titulo: string; introducao: string; secoes: { titulo: string; texto: string }[] }) {
+  return <ScrollView style={styles.tela} contentContainerStyle={styles.conteudo}><Text style={styles.marca}>REVESTE · MODA CIRCULAR</Text><Text accessibilityRole="header" style={styles.titulo}>{titulo}</Text><Text style={styles.introducao}>{introducao}</Text>{secoes.map((s) => <View key={s.titulo} style={styles.secao}><Text style={styles.secaoTitulo}>{s.titulo}</Text><Text style={styles.texto}>{s.texto}</Text></View>)}</ScrollView>;
+}
+const styles = StyleSheet.create({ tela: { flex: 1, backgroundColor: Cores.offWhite }, conteudo: { width: '100%', maxWidth: 780, alignSelf: 'center', padding: 24, paddingTop: 44, gap: 18 }, marca: { color: Cores.floresta, fontFamily: Fontes.textoSemibold, fontSize: 12, letterSpacing: 1 }, titulo: { color: Cores.floresta, fontFamily: Fontes.titulo, fontSize: 36, lineHeight: 44 }, introducao: { color: Cores.carvao, fontFamily: Fontes.texto, fontSize: 17, lineHeight: 27 }, secao: { borderTopWidth: 1, borderTopColor: Cores.borda, paddingTop: 16, gap: 6 }, secaoTitulo: { color: Cores.floresta, fontFamily: Fontes.titulo, fontSize: 22 }, texto: { color: Cores.textoSecundario, fontFamily: Fontes.texto, fontSize: 15, lineHeight: 24 } });

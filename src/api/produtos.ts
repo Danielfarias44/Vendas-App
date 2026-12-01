@@ -9,6 +9,7 @@ interface DummyProdutoDTO {
   price: number;
   rating?: number;
   category: string;
+  brand?: string;
   thumbnail: string;
   images: string[];
 }
@@ -34,6 +35,8 @@ const CATEGORIAS_DE_MODA = new Set([
 ]);
 
 const FATOR_PRECO_BRECHO = 0.6;
+let categoriasModaCache: Promise<{ categoria: string; total: number }[]> | null = null;
+let categoriasApiCache: Promise<string[]> | null = null;
 
 function filtrarModa(produtos: Produto[]): Produto[] {
   return produtos.filter((produto) => CATEGORIAS_DE_MODA.has(produto.categoria));
@@ -46,6 +49,7 @@ function converterProduto(dto: DummyProdutoDTO): Produto {
     descricao: dto.description,
     preco: Math.round(dto.price * FATOR_PRECO_BRECHO * 100) / 100,
     categoria: dto.category,
+    marca: dto.brand,
     thumbnail: dto.thumbnail,
     imagens: dto.images ?? [],
     avaliacao: dto.rating,
@@ -56,21 +60,40 @@ export async function listarProdutos(pagina: number, porPagina = 20): Promise<Pa
   const paginaSegura = Math.max(1, Math.floor(pagina));
   const skip = (paginaSegura - 1) * porPagina;
 
-  const categoriasApi = await get<string[]>('/products/category-list');
+  categoriasApiCache ??= get<string[]>('/products/category-list').catch((erro) => { categoriasApiCache = null; throw erro; });
+  const categoriasApi = await categoriasApiCache;
   const categorias = categoriasApi.filter((categoria) => CATEGORIAS_DE_MODA.has(categoria));
-  const listas = await Promise.all(categorias.map(async (categoria) => {
-    const resultado = await get<DummyListaProdutosDTO>(
-      `/products/category/${encodeURIComponent(categoria)}?limit=100`,
-    );
-    return resultado.products.map(converterProduto);
-  }));
-  const catalogo = listas.flat();
-  const produtos = catalogo.slice(skip, skip + porPagina);
+  categoriasModaCache ??= Promise.all(categorias.map(async (categoria) => {
+    const resultado = await get<DummyListaProdutosDTO>(`/products/category/${encodeURIComponent(categoria)}?limit=1`);
+    return { categoria, total: resultado.total };
+  })).catch((erro) => { categoriasModaCache = null; throw erro; });
+  const metadados = await categoriasModaCache;
+  const total = metadados.reduce((soma, item) => soma + item.total, 0);
+  let cursor = 0;
+  const produtos: Produto[] = [];
+  const fim = Math.min(total, skip + porPagina);
 
+  // Traduz a página global em pequenos intervalos por categoria e só busca os produtos pedidos.
+  for (const meta of metadados) {
+    const categoriaInicio = cursor;
+    const categoriaFim = cursor + meta.total;
+    cursor = categoriaFim;
+    const inicio = Math.max(skip, categoriaInicio);
+    const final = Math.min(fim, categoriaFim);
+    if (inicio >= final) continue;
+    const localSkip = inicio - categoriaInicio;
+    const quantidade = final - inicio;
+    const resultado = await get<DummyListaProdutosDTO>(
+      `/products/category/${encodeURIComponent(meta.categoria)}?limit=${quantidade}&skip=${localSkip}`,
+    );
+    produtos.push(...resultado.products.map(converterProduto));
+  }
+
+  // Total exato por categoria para calcular temMais sem carregar as demais listas.
   return {
     produtos,
-    total: catalogo.length,
-    temMais: skip + produtos.length < catalogo.length,
+    total,
+    temMais: skip + produtos.length < total,
   };
 }
 

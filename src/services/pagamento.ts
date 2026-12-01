@@ -6,18 +6,16 @@ export type ResultadoPagamento = {
   codigo?: string;
 };
 
-// SIMULADO: aprova qualquer valor positivo para permitir testar o fluxo do checkout.
-// TODO: trocar pelo gateway real (Pix, cartão, boleto). A assinatura pode continuar igual.
+// Confirma a etapa local do checkout acadêmico; não processa uma cobrança real.
 export async function processarPagamento(
   forma: FormaPagamento,
   valor: number,
 ): Promise<ResultadoPagamento> {
-  await new Promise((r) => setTimeout(r, 800));
   if (valor <= 0)
     return { sucesso: false, mensagem: "Valor do pedido inválido." };
   return {
     sucesso: true,
-    mensagem: "Pagamento aprovado (simulado).",
-    codigo: `SIM-${forma.toUpperCase()}-${Date.now()}`,
+    mensagem: "Pedido registrado neste dispositivo. Nenhuma cobrança foi feita.",
+    codigo: `LOCAL-${forma.toUpperCase()}-${Date.now()}`,
   };
 }

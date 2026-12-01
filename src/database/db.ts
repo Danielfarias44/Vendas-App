@@ -40,6 +40,34 @@ export async function iniciarBanco(): Promise<void> {
         id INTEGER PRIMARY KEY,
         dados TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS preferencias_usuario (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        dados TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS clube_marcos (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        dados TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS resgates (
+        id TEXT PRIMARY KEY,
+        dados TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS anuncios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        dados TEXT NOT NULL,
+        criado_em TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS rascunhos (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        dados TEXT NOT NULL
+      );
+
+      UPDATE carrinho SET quantidade = 1;
     `);
   } catch (erro) {
     console.error('Não foi possível iniciar o banco de dados:', erro);

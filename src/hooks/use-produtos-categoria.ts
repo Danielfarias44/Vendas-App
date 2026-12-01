@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { listarProdutosPorCategoria, mensagemDeErroApi } from '@/api';
 import type { Produto } from '@/types/produto';
@@ -9,18 +9,18 @@ export function useProdutosDaCategoria(categoria: string) {
   const [erro, setErro] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
 
-  useEffect(() => {
-    listarProdutosPorCategoria(categoria)
-      .then((lista) => setProdutos(lista))
-      .catch((e) => setErro(mensagemDeErroApi(e)))
-      .finally(() => setCarregando(false));
-  }, [categoria, tentativa]);
+  const carregar = useCallback(() => {
+    let ativa = true;
+    Promise.resolve().then(() => listarProdutosPorCategoria(categoria))
+      .then((lista) => { if (ativa) { setProdutos(lista); setErro(null); } })
+      .catch((e) => { if (ativa) setErro(mensagemDeErroApi(e)); })
+      .finally(() => { if (ativa) setCarregando(false); });
+    return () => { ativa = false; };
+  }, [categoria]);
 
-  function tentarNovamente() {
-    setCarregando(true);
-    setErro(null);
-    setTentativa((n) => n + 1);
-  }
+  useEffect(() => carregar(), [carregar, tentativa]);
+
+  function tentarNovamente() { setTentativa((n) => n + 1); }
 
   return { produtos, carregando, erro, tentarNovamente };
 }

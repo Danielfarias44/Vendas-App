@@ -1,5 +1,2 @@
-import { TelaPlanejada } from '@/components/tela-planejada';
-
-export default function Sobre() {
-  return <TelaPlanejada titulo="Boas peças merecem novas histórias." descricao="Este espaço vai apresentar a Reveste, seu propósito e como a moda circular mantém peças em movimento." etiqueta="REVESTE  /  SOBRE" />;
-}
+import { TelaInformativa } from '@/components/tela-informativa';
+export default function Sobre() { return <TelaInformativa titulo="Boas peças merecem novas histórias." introducao="A Reveste é um brechó digital pensado para encontrar roupas usadas e vintage com um olhar editorial." secoes={[{ titulo: 'Descobrir com intenção', texto: 'Cada peça ganha espaço para ser encontrada, apreciada e usada de novo. Explore por categorias e conheça os detalhes antes de escolher.' }, { titulo: 'Moda circular', texto: 'Comprar uma peça usada prolonga sua vida útil e ajuda a reduzir o descarte. Nosso clube reconhece hábitos de cuidado e consumo consciente.' }, { titulo: 'Peças singulares', texto: 'O acervo de demonstração apresenta itens individualmente. No projeto, cada anúncio representa uma peça única.' }]} />; }

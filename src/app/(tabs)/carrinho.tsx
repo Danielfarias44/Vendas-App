@@ -1,5 +1,5 @@
 // Carrinho: itens do banco (useCarrinho), entrega por CEP (BrasilAPI), total e botão → /checkout.
-// Segue o padrão da TelaPlanejada: tokens de @/constants/tema, etiqueta + título (header), conteúdo centralizado.
+// Usa tokens de tema compartilhados; estado do carrinho fica nos providers e repositórios.
 // Cupom: vem dos cupons resgatados no Clube Folha (useClubeFolha); o desconto é abatido do total.
 import { Image } from "expo-image";
 import { Link, useRouter } from "expo-router";
@@ -23,10 +23,11 @@ import { FOLHAS_POR_COMPRA } from "@/constants/clube-folha";
 import { FRETE_PADRAO, PRAZO_FRETE } from "@/constants/frete";
 import { Cores, Fontes } from "@/constants/tema";
 import { useCarrinho } from "@/context/carrinho-context";
+import { alternarFavorito } from "@/database/favoritos-repository";
 import { useClubeFolha } from "@/context/clube-folha-context";
 import { useUsuario } from "@/context/usuario-context";
+import type { Produto } from '@/types/produto';
 
-// TODO(tema): estes tokens ainda não existem em Cores (tema.ts). Trocar pelos nomes reais, ou adicionar lá.
 const Extra = {
   painel: "#E8E3D6", // bege do resumo do pedido
   linha: "#DDD8CB", // bordas
@@ -169,9 +170,15 @@ export default function TelaCarrinho() {
     setErroCupom(null);
   }
 
-  function moverParaFavoritos() {
-    // TODO: favoritos-repository (adicionar favorito) + remover(produto.id) do carrinho.
-    Alert.alert("Em breve", "Favoritos ainda não está disponível neste fluxo.");
+  function moverParaFavoritos(produto: Produto) {
+    void (async () => {
+      try {
+        await alternarFavorito(produto);
+        remover(produto.id);
+      } catch (e) {
+        Alert.alert("Não foi possível guardar", e instanceof Error ? e.message : "Tente novamente.");
+      }
+    })();
   }
 
   function abrirClubeFolha() {
@@ -321,9 +328,7 @@ export default function TelaCarrinho() {
                           accessibilityRole="button"
                           accessibilityLabel="Aumentar quantidade"
                           hitSlop={8}
-                          onPress={() =>
-                            alterarQuantidade(produto.id, quantidade + 1)
-                          }
+                          disabled
                           style={({ pressed }) =>
                             pressed && estilos.pressionado
                           }
@@ -335,7 +340,7 @@ export default function TelaCarrinho() {
                       <View style={estilos.acoesItem}>
                         <Pressable
                           accessibilityRole="button"
-                          onPress={moverParaFavoritos}
+                          onPress={() => moverParaFavoritos(produto)}
                           hitSlop={8}
                         >
                           <Text style={estilos.acao}>Mover para favoritos</Text>

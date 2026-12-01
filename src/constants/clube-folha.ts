@@ -6,8 +6,6 @@ export const FOLHAS_PRIMEIRO_DESAPEGO = 30; // mesmo valor exibido em vender.tsx
 export const FOLHAS_POR_COMPRA = 50;
 export const MAX_COMPRAS_PREMIADAS = 2; // teto de +100 folhas em "Faça circular"
 export const FOLHAS_AVALIACAO = 30;
-export const FOLHAS_CONVITE = 40;
-export const FOLHAS_REPARO = 20;
 
 export const VALIDADE_CUPOM_DIAS = 30;
 

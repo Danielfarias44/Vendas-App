@@ -1,26 +1,27 @@
-// Persistência do Clube Folha: marcos concluídos e cupons resgatados.
-// TODO: criar as tabelas "clube_marcos" e "resgates" em db.ts e trocar os stubs por SQL.
+// Persistência do Clube Folha: marcos e cupons resgatados em SQLite.
+import { obterBanco } from "@/database/db";
 import type { Marcos, Resgate } from "@/types/clube-folha";
 
-// Em memória até existir o banco (some ao fechar o app).
-let resgates: Resgate[] = [];
-
 export async function carregarMarcos(): Promise<Marcos> {
-  // TODO: ler do banco/API. Hoje nenhuma dessas ações existe no app.
-  return {
-    primeiroDesapego: false,
-    avaliou: false,
-    convidou: false,
-    enviouReparo: false,
-  };
+  const banco = obterBanco();
+  const linha = await banco.getFirstAsync<{ dados: string }>("SELECT dados FROM clube_marcos WHERE id = 1");
+  return linha ? JSON.parse(linha.dados) as Marcos : { primeiroDesapego: false, avaliou: false };
+}
+
+export async function salvarMarcos(marcos: Marcos): Promise<void> {
+  const banco = obterBanco();
+  await banco.runAsync("INSERT OR REPLACE INTO clube_marcos (id, dados) VALUES (1, ?)", JSON.stringify(marcos));
 }
 
 export async function listarResgates(): Promise<Resgate[]> {
-  return [...resgates];
+  const banco = obterBanco();
+  const linhas = await banco.getAllAsync<{ dados: string }>("SELECT dados FROM resgates ORDER BY rowid DESC");
+  return linhas.map((linha) => JSON.parse(linha.dados) as Resgate);
 }
 
 export async function salvarResgate(resgate: Resgate): Promise<void> {
-  resgates = [resgate, ...resgates];
+  const banco = obterBanco();
+  await banco.runAsync("INSERT OR REPLACE INTO resgates (id, dados) VALUES (?, ?)", resgate.id, JSON.stringify(resgate));
 }
 
 /** Marca o cupom como usado (chamado quando o pedido é pago). */
@@ -28,7 +29,9 @@ export async function marcarResgateUsado(
   id: string,
   quando: Date = new Date(),
 ): Promise<void> {
-  resgates = resgates.map((r) =>
-    r.id === id ? { ...r, usadoEm: quando.toISOString() } : r,
-  );
+  const banco = obterBanco();
+  const linha = await banco.getFirstAsync<{ dados: string }>("SELECT dados FROM resgates WHERE id = ?", id);
+  if (!linha) return;
+  const resgate = JSON.parse(linha.dados) as Resgate;
+  await banco.runAsync("UPDATE resgates SET dados = ? WHERE id = ?", JSON.stringify({ ...resgate, usadoEm: quando.toISOString() }), id);
 }

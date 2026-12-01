@@ -11,7 +11,7 @@ type DadosPedido = {
   cupomCodigo?: string;
 };
 
-/** Pedido pago. TODO: o id real deve vir do backend/banco. */
+/** Cria um pedido local para registro no SQLite. */
 export function criarPedido(dados: DadosPedido, agora = new Date()): Pedido {
   const comCupom = dados.desconto > 0;
   return {

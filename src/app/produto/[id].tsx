@@ -1,11 +1,13 @@
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from 'react';
 
 import { EstadoCarregando } from "@/components/estado-carregando";
 import { EstadoErro } from "@/components/estado-erro";
 import { ImagemProduto } from "@/components/imagem-produto";
 import { Cores, Fontes } from "@/constants/tema";
 import { useCarrinho } from "@/context/carrinho-context";
+import { alternarFavorito, ehFavorito } from '@/database/favoritos-repository';
 import { useOrientacao } from "@/hooks/use-orientacao";
 import { useProduto } from "@/hooks/use-produto";
 
@@ -15,6 +17,8 @@ export default function DetalheProduto() {
   const { produto, carregando, erro, tentarNovamente } = useProduto(Number(id));
   const { telaLarga, largura } = useOrientacao();
   const { itens, adicionar } = useCarrinho();
+  const [favorito, setFavorito] = useState(false);
+  useEffect(() => { let ativo = true; if (Number.isFinite(Number(id))) ehFavorito(Number(id)).then((v) => { if (ativo) setFavorito(v); }).catch(() => {}); return () => { ativo = false; }; }, [id]);
 
   if (carregando) return <EstadoCarregando />;
   if (erro)
@@ -75,6 +79,7 @@ export default function DetalheProduto() {
           </Text>
           <View style={estilos.divisor} />
           <Text style={estilos.selo}>PEÇA ÚNICA · SEGUNDA VIDA</Text>
+          <Pressable accessibilityRole="button" onPress={async () => { try { setFavorito(await alternarFavorito(produto)); } catch (e) { Alert.alert('Erro nos favoritos', e instanceof Error ? e.message : 'Tente novamente.'); } }} style={estilos.favorito}><Text style={estilos.favoritoTexto}>{favorito ? '♥ Remover dos favoritos' : '♡ Guardar nos favoritos'}</Text></Pressable>
           <Text style={estilos.descricao}>{produto.descricao}</Text>
           {noCarrinho ? (
             <>
@@ -166,6 +171,8 @@ const estilos = StyleSheet.create({
     lineHeight: 20,
     letterSpacing: 0.8,
   },
+  favorito: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginTop: 8 },
+  favoritoTexto: { color: Cores.floresta, fontFamily: Fontes.textoSemibold, fontSize: 14 },
   descricao: {
     marginTop: 12,
     color: Cores.carvao,

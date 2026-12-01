@@ -25,16 +25,10 @@ export async function listarItens(): Promise<ItemCarrinho[]> {
 export async function adicionarItem(produto: Produto, quantidade = 1): Promise<void> {
   try {
     const banco = obterBanco();
-    const itemExistente = await banco.getFirstAsync<{ quantidade: number }>(
-      'SELECT quantidade FROM carrinho WHERE produto_id = ?',
-      produto.id,
-    );
-    const quantidadeTotal = (itemExistente?.quantidade ?? 0) + quantidade;
-
     await banco.runAsync(
       'INSERT OR REPLACE INTO carrinho (produto_id, quantidade, dados) VALUES (?, ?, ?)',
       produto.id,
-      quantidadeTotal,
+      1,
       JSON.stringify(produto),
     );
   } catch (erro) {
@@ -46,9 +40,13 @@ export async function adicionarItem(produto: Produto, quantidade = 1): Promise<v
 export async function alterarQuantidade(produtoId: number, quantidade: number): Promise<void> {
   try {
     const banco = obterBanco();
+    if (quantidade <= 0) {
+      await banco.runAsync('DELETE FROM carrinho WHERE produto_id = ?', produtoId);
+      return;
+    }
     await banco.runAsync(
       'UPDATE carrinho SET quantidade = ? WHERE produto_id = ?',
-      quantidade,
+      1,
       produtoId,
     );
   } catch (erro) {

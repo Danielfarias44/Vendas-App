@@ -34,7 +34,8 @@ export async function listarPedidos(): Promise<Pedido[]> {
       criado_em: string;
     }>(
       `SELECT id, itens, total, forma_pagamento, status, criado_em
-       FROM pedidos`,
+       FROM pedidos
+       ORDER BY criado_em DESC`,
     );
 
     return linhas.map((linha) => ({

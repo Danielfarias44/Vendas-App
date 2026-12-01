@@ -32,7 +32,7 @@ type CarrinhoContextType = {
   adicionar: (produto: Produto) => void;
   remover: (produtoId: number) => void;
   alterarQuantidade: (produtoId: number, quantidade: number) => void;
-  limpar: () => void;
+  limpar: () => Promise<void>;
 };
 
 const CarrinhoContext = createContext<CarrinhoContextType | null>(null);
@@ -87,14 +87,8 @@ export function CarrinhoProvider({ children }: { children: ReactNode }) {
   const adicionar = useCallback(
     (produto: Produto) => {
       setItens((atual) => {
-        const existe = atual.some((i) => i.produto.id === produto.id);
-        return existe
-          ? atual.map((i) =>
-              i.produto.id === produto.id
-                ? { ...i, quantidade: i.quantidade + 1 }
-                : i,
-            )
-          : [...atual, { produto, quantidade: 1 }];
+        if (atual.some((i) => i.produto.id === produto.id)) return atual;
+        return [...atual, { produto, quantidade: 1 }];
       });
       persistir(() => adicionarItem(produto, 1));
     },
@@ -116,20 +110,17 @@ export function CarrinhoProvider({ children }: { children: ReactNode }) {
         persistir(() => removerItem(produtoId));
         return;
       }
-      setItens((atual) =>
-        atual.map((i) =>
-          i.produto.id === produtoId ? { ...i, quantidade } : i,
-        ),
-      );
-      persistir(() => alterarQuantidadeNoBanco(produtoId, quantidade));
+      // Cada anúncio representa uma peça única, então a quantidade máxima é 1.
+      setItens((atual) => atual.map((i) => i.produto.id === produtoId ? { ...i, quantidade: 1 } : i));
+      persistir(() => alterarQuantidadeNoBanco(produtoId, 1));
     },
     [persistir],
   );
 
-  const limpar = useCallback(() => {
+  const limpar = useCallback(async () => {
     setItens([]);
-    persistir(() => limparCarrinho());
-  }, [persistir]);
+    try { await limparCarrinho(); } catch (erro) { setItens(await listarItens()); throw erro; }
+  }, []);
 
   const total = useMemo(
     () => itens.reduce((soma, i) => soma + i.produto.preco * i.quantidade, 0),

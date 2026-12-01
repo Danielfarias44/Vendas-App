@@ -10,7 +10,6 @@ import {
     type ReactNode,
 } from "react";
 
-import { PROGRESSO_MOCK, USAR_MOCK } from "@/constants/mock-clube-folha";
 import { useUsuario } from "@/context/usuario-context";
 import {
     carregarMarcos,
@@ -40,6 +39,7 @@ import type { Pedido } from "@/types/pedido";
 
 type ClubeFolhaContextType = {
   carregando: boolean;
+  erro: string | null;
   progresso: Progresso;
   missoes: Missao[];
   saldo: number;
@@ -76,8 +76,6 @@ async function carregarTudo() {
 const MARCOS_VAZIOS = {
   primeiroDesapego: false,
   avaliou: false,
-  convidou: false,
-  enviouReparo: false,
 };
 
 export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
@@ -86,17 +84,19 @@ export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
   const [marcos, setMarcos] = useState(MARCOS_VAZIOS);
   const [resgates, setResgates] = useState<Resgate[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const [codigoAplicado, setCodigoAplicado] = useState<string | null>(null);
 
   // Recarga manual (ex.: ao abrir a tela do clube). Chamada por eventos, nunca direto num effect.
   const recarregar = useCallback(async () => {
     try {
+      setErro(null);
       const d = await carregarTudo();
       setPedidos(d.pedidos);
       setMarcos(d.marcos);
       setResgates(d.resgates);
     } catch (e) {
-      console.log("Clube Folha: erro ao carregar", e);
+      setErro(e instanceof Error ? e.message : "Não foi possível carregar o Clube Folha.");
     } finally {
       setCarregando(false);
     }
@@ -112,7 +112,7 @@ export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
         setMarcos(d.marcos);
         setResgates(d.resgates);
       })
-      .catch((e: unknown) => console.log("Clube Folha: erro ao carregar", e))
+      .catch((e: unknown) => { if (ativo) setErro(e instanceof Error ? e.message : "Não foi possível carregar o Clube Folha."); })
       .finally(() => {
         if (ativo) setCarregando(false);
       });
@@ -122,8 +122,7 @@ export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const progresso = useMemo(
-    () =>
-      USAR_MOCK ? PROGRESSO_MOCK : montarProgresso(usuario, pedidos, marcos),
+    () => montarProgresso(usuario, pedidos, marcos),
     [usuario, pedidos, marcos],
   );
   const missoes = useMemo(() => montarMissoes(progresso), [progresso]);
@@ -180,6 +179,7 @@ export function ClubeFolhaProvider({ children }: { children: ReactNode }) {
 
   const valor: ClubeFolhaContextType = {
     carregando,
+    erro,
     progresso,
     missoes,
     saldo,

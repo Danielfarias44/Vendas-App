@@ -3,7 +3,7 @@
 export const MAX_FOTOS = 6;
 export const MAX_MB = 10;
 
-// TODO(categorias): vir da API/banco (hoje é uma lista fixa).
+// Categorias do formulário de anúncio acadêmico.
 export const CATEGORIAS = [
   "Alfaiataria",
   "Vestidos",

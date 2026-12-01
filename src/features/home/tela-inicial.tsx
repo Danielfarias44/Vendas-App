@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { EntradaAnimada } from '@/components/entrada-animada';
 import { EstadoCarregando } from '@/components/estado-carregando';
 import { EstadoErro } from '@/components/estado-erro';
+import { ProdutoCard } from '@/components/produto-card';
 import { Cores, Fontes } from '@/constants/tema';
 import { CabecalhoHome } from '@/features/home/components/cabecalho-home';
 import { CategoriasHome } from '@/features/home/components/categorias-home';
 import { ClubeFolha } from '@/features/home/components/clube-folha';
-import { CuradoriaSemanal } from '@/features/home/components/curadoria-semanal';
 import { FaixaProposito } from '@/features/home/components/faixa-proposito';
 import { HeroEditorial } from '@/features/home/components/hero-editorial';
 import { ManifestoCircular } from '@/features/home/components/manifesto-circular';
@@ -30,41 +30,35 @@ export default function TelaInicial() {
     else void atualizar();
   }, [buscar, termo, atualizar]);
 
-  const verificarFimDaLista = useCallback((evento: { nativeEvent: { contentOffset: { y: number }; layoutMeasurement: { height: number }; contentSize: { height: number } } }) => {
-    const { contentOffset, contentSize, layoutMeasurement } = evento.nativeEvent;
-    const pertoDoFim = contentOffset.y + layoutMeasurement.height >= contentSize.height - 480;
-    if (pertoDoFim && temMais && !termo) void carregarMais();
-  }, [carregarMais, temMais, termo]);
-
   return (
     <View style={estilos.tela}>
-      <ScrollView
+      <FlatList
+        data={produtos}
+        keyExtractor={(produto) => String(produto.id)}
+        renderItem={({ item }) => <ProdutoCard produto={item} largura={Math.floor((larguraConteudo - 56) / 2)} />}
+        numColumns={2}
+        columnWrapperStyle={estilos.linhaProdutos}
         showsVerticalScrollIndicator={false}
-        onScroll={verificarFimDaLista}
-        scrollEventThrottle={250}
+        ListHeaderComponent={(
+          <View>
+            <FaixaProposito />
+            <CabecalhoHome onBuscar={buscarNoCatalogo} />
+            <EntradaAnimada><HeroEditorial telaLarga={telaLarga} imagem={produtos[0]?.imagens[0] ?? produtos[0]?.thumbnail} descricaoImagem={produtos[0] ? `Imagem de ${produtos[0].titulo}` : undefined} /></EntradaAnimada>
+            <Text style={estilos.tituloCuradoria}>{termo ? `Resultados para “${termo}”` : 'Achados para ficar.'}</Text>
+            {carregando && produtos.length === 0 ? <EstadoCarregando /> : null}
+            {produtos.length === 0 && !carregando && !erro ? <Text style={estilos.vazio}>Nenhuma peça encontrada.</Text> : null}
+            {erro && produtos.length === 0 ? <EstadoErro mensagem={erro} onTentarNovamente={() => (termo ? buscarNoCatalogo(termo) : void atualizar())} /> : null}
+            <CategoriasHome />
+            <ManifestoCircular telaLarga={telaLarga} />
+            <ClubeFolha />
+            <RodapeHome />
+          </View>
+        )}
+        onEndReached={() => { if (temMais && !termo) void carregarMais(); }}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={carregandoMais ? <View accessibilityLiveRegion="polite" style={estilos.carregandoMais}><ActivityIndicator color={Cores.floresta} /><Text style={estilos.textoCarregando}>Carregando mais peças…</Text></View> : undefined}
         refreshControl={<RefreshControl refreshing={carregando && produtos.length > 0} onRefresh={atualizarCatalogo} tintColor={Cores.floresta} colors={[Cores.floresta]} />}
-      >
-        <FaixaProposito />
-        <CabecalhoHome onBuscar={buscarNoCatalogo} />
-        <EntradaAnimada><HeroEditorial telaLarga={telaLarga} imagem={produtos[0]?.imagens[0] ?? produtos[0]?.thumbnail} descricaoImagem={produtos[0] ? `Imagem de ${produtos[0].titulo}` : undefined} /></EntradaAnimada>
-        <EntradaAnimada atraso={70}>
-          {carregando && (produtos.length === 0 || Boolean(termo)) ? (
-            <EstadoCarregando />
-          ) : erro && produtos.length === 0 ? null : (
-            <CuradoriaSemanal
-              produtos={produtos}
-              largura={larguraConteudo}
-              titulo={termo ? `Resultados para “${termo}”` : undefined}
-            />
-          )}
-          {erro && <EstadoErro mensagem={erro} onTentarNovamente={() => (termo ? buscarNoCatalogo(termo) : void atualizar())} />}
-          {carregandoMais && <View accessibilityLiveRegion="polite" style={estilos.carregandoMais}><ActivityIndicator color={Cores.floresta} /><Text style={estilos.textoCarregando}>Carregando mais peças…</Text></View>}
-        </EntradaAnimada>
-        <EntradaAnimada atraso={120}><CategoriasHome /></EntradaAnimada>
-        <EntradaAnimada atraso={170}><ManifestoCircular telaLarga={telaLarga} /></EntradaAnimada>
-        <EntradaAnimada atraso={220}><ClubeFolha /></EntradaAnimada>
-        <EntradaAnimada atraso={270}><RodapeHome /></EntradaAnimada>
-      </ScrollView>
+      />
     </View>
   );
 }
@@ -73,4 +67,7 @@ const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: Cores.offWhite },
   carregandoMais: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   textoCarregando: { color: Cores.textoSecundario, fontFamily: Fontes.texto, fontSize: 14 },
+  tituloCuradoria: { paddingHorizontal: 20, paddingVertical: 18, color: Cores.floresta, fontFamily: Fontes.titulo, fontSize: 28 },
+  linhaProdutos: { paddingHorizontal: 20, gap: 16 },
+  vazio: { paddingHorizontal: 20, paddingVertical: 24, color: Cores.textoSecundario, fontFamily: Fontes.texto, fontSize: 16 },
 });

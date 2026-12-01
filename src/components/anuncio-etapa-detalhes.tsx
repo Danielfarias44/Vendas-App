@@ -91,9 +91,10 @@ export function AnuncioEtapaDetalhes({ form }: { form: AnuncioForm }) {
       <GrupoBotoes>
         <Botao rotulo="Revisar anúncio ↗" onPress={form.revisar} />
         <Botao
-          rotulo="Salvar rascunho"
+          rotulo={form.carregandoRascunho ? "Carregando rascunho…" : "Salvar rascunho"}
           onPress={form.salvarRascunho}
           secundario
+          desabilitado={form.carregandoRascunho}
         />
       </GrupoBotoes>
     </>
