@@ -2,13 +2,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Cores, Fontes } from '@/constants/tema';
-
-const categorias = [
-  ['Alfaiataria', 'alfaiataria', 'Para todos os seus dias  ↗'],
-  ['Vintage', 'vintage', 'O tempo só melhora  ↗'],
-  ['Básicos naturais', 'basicos-naturais', 'Essenciais, de verdade  ↗'],
-  ['Bolsas & acessórios', 'bolsas-acessorios', 'Detalhes com história  ↗'],
-];
+import { CATEGORIAS } from '@/features/catalogo/categorias';
 
 export function CategoriasHome() {
   const { width } = useWindowDimensions();
@@ -19,11 +13,11 @@ export function CategoriasHome() {
       <View style={estilos.wrap}>
         <Text accessibilityRole="header" style={estilos.titulo}>Seu estilo, em novos ciclos.</Text>
         <View style={[estilos.lista, duasColunas && estilos.listaAmpla]}>
-          {categorias.map(([titulo, slug, descricao]) => (
+          {CATEGORIAS.slice(0, 4).map(({ nome, slug }) => (
             <Link key={slug} href={{ pathname: '/categoria/[categoria]', params: { categoria: slug } }} asChild>
-              <Pressable accessibilityRole="link" accessibilityLabel={`${titulo}. ${descricao}`} style={StyleSheet.flatten([estilos.card, duasColunas ? estilos.cardAmplo : undefined])}>
-                <Text style={estilos.nome}>{titulo}</Text>
-                <Text style={estilos.descricao}>{descricao}</Text>
+              <Pressable accessibilityRole="link" accessibilityLabel={nome} style={StyleSheet.flatten([estilos.card, duasColunas ? estilos.cardAmplo : undefined])}>
+                <Text style={estilos.nome}>{nome}</Text>
+                <Text style={estilos.descricao}>Descubra peças selecionadas  ↗</Text>
               </Pressable>
             </Link>
           ))}

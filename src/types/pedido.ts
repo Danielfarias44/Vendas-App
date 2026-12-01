@@ -2,7 +2,7 @@
 import type { ItemCarrinho } from "./carrinho";
 
 export type FormaPagamento = "pix" | "cartao" | "boleto";
-export type StatusPedido = "pendente" | "pago" | "falhou";
+export type StatusPedido = "pendente" | "pago" | "concluido" | "falhou";
 
 export type Pedido = {
   id: string;

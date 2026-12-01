@@ -9,7 +9,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 
 import { EstadoErro } from "@/components/estado-erro";
 import { LimiteDeErro } from "@/components/limite-de-erro";
@@ -35,10 +35,6 @@ export default function RootLayout() {
 
   const prepararBanco = useCallback(async () => {
     setErroBanco(false);
-    if (Platform.OS === "web") {
-      setBancoPronto(true);
-      return;
-    }
     try {
       await iniciarBanco();
       setBancoPronto(true);

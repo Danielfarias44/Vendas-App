@@ -1,7 +1,6 @@
-// Checkout: resumo com frete e cupom do Clube Folha, forma de pagamento e confirmação.
-// Fluxo: processarPagamento → salvarPedido → consumirCupom (baixa do cupom) → esvazia sacola → /pedido-confirmado.
+// Checkout de demonstração: registra pedido local, baixa estoque único e cupom atomicamente.
 import { Link, useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -17,8 +16,7 @@ import { FRETE_PADRAO, PRAZO_FRETE } from "@/constants/frete";
 import { Cores, Fontes } from "@/constants/tema";
 import { useCarrinho } from "@/context/carrinho-context";
 import { useClubeFolha } from "@/context/clube-folha-context";
-import { salvarPedido } from "@/database/pedidos-repository";
-import { processarPagamento } from "@/services/pagamento";
+import { finalizarPedido } from "@/database/pedidos-repository";
 import { criarPedido } from "@/services/pedido-service";
 import type { FormaPagamento } from "@/types/pedido";
 
@@ -36,9 +34,9 @@ const brl = (valor: number) =>
     .replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 
 const FORMAS: { valor: FormaPagamento; rotulo: string; ajuda: string }[] = [
-  { valor: "pix", rotulo: "Pix", ajuda: "Aprovação na hora" },
-  { valor: "cartao", rotulo: "Cartão de crédito", ajuda: "Em até 12x" },
-  { valor: "boleto", rotulo: "Boleto", ajuda: "Compensa em até 2 dias úteis" },
+  { valor: "pix", rotulo: "Pix (demonstração)", ajuda: "Sem cobrança real" },
+  { valor: "cartao", rotulo: "Cartão (demonstração)", ajuda: "Nenhum dado de cartão será pedido" },
+  { valor: "boleto", rotulo: "Boleto (demonstração)", ajuda: "Nenhum boleto será emitido" },
 ];
 
 export default function TelaCheckout() {
@@ -48,13 +46,14 @@ export default function TelaCheckout() {
     total: subtotal,
     quantidadeTotal,
     carregando,
-    limpar,
+    sincronizarVazio,
   } = useCarrinho();
-  const { cupomAplicado, descontoDoCupom, consumirCupom } = useClubeFolha();
+  const { cupomAplicado, descontoDoCupom, recarregar: recarregarClube } = useClubeFolha();
 
   const [forma, setForma] = useState<FormaPagamento>("pix");
   const [pagando, setPagando] = useState(false);
   const [finalizado, setFinalizado] = useState(false); // evita piscar "sacola vazia" ao esvaziar
+  const enviando = useRef(false);
 
   // O carrinho só libera "Continuar" com CEP válido, então o frete padrão sempre se aplica aqui.
   const frete = FRETE_PADRAO;
@@ -62,17 +61,10 @@ export default function TelaCheckout() {
   const total = subtotal + frete - desconto;
 
   async function pagar() {
-    if (pagando) return;
+    if (pagando || enviando.current) return;
+    enviando.current = true;
     setPagando(true);
-    let aprovado = false;
     try {
-      const resultado = await processarPagamento(forma, total);
-      if (!resultado.sucesso) {
-        Alert.alert("Pagamento não aprovado", resultado.mensagem);
-        return;
-      }
-      aprovado = true;
-
       const pedido = criarPedido({
         itens,
         total,
@@ -81,9 +73,9 @@ export default function TelaCheckout() {
         desconto,
         cupomCodigo: cupomAplicado?.codigo,
       });
-      await salvarPedido(pedido);
-      if (desconto > 0) await consumirCupom(); // dá baixa: o código não pode ser reutilizado
-      await limpar();
+      await finalizarPedido(pedido, desconto > 0 ? cupomAplicado?.id : undefined);
+      sincronizarVazio();
+      void recarregarClube();
 
       setFinalizado(true);
       router.replace({
@@ -93,12 +85,11 @@ export default function TelaCheckout() {
     } catch {
       Alert.alert(
         "Erro",
-        aprovado
-          ? "Pagamento aprovado, mas não conseguimos registrar o pedido. Fale com o suporte."
-          : "Não foi possível processar o pagamento. Tente novamente.",
+        "Não foi possível registrar o pedido. A sacola foi mantida; atualize e tente novamente.",
       );
     } finally {
       setPagando(false);
+      enviando.current = false;
     }
   }
 
@@ -148,7 +139,7 @@ export default function TelaCheckout() {
         ))}
 
         {/* Forma de pagamento */}
-        <Text style={[estilos.rotulo, estilos.espaco]}>FORMA DE PAGAMENTO</Text>
+        <Text style={[estilos.rotulo, estilos.espaco]}>FORMA DE PAGAMENTO SIMULADA</Text>
         <View style={estilos.formas}>
           {FORMAS.map((f) => {
             const ativa = forma === f.valor;
@@ -210,12 +201,12 @@ export default function TelaCheckout() {
             ]}
           >
             <Text style={estilos.textoPrimario}>
-              {pagando ? "Processando..." : `Pagar ${brl(total)}`}
+              {pagando ? "Registrando..." : `Registrar pedido • ${brl(total)}`}
             </Text>
           </Pressable>
 
           <Text style={estilos.nota}>
-            Você ganhará {FOLHAS_POR_COMPRA} folhas após a entrega.
+            Você ganhará {FOLHAS_POR_COMPRA} folhas ao registrar este pedido de demonstração.
           </Text>
           <Text style={estilos.nota}>
             Protótipo acadêmico: esta confirmação é local e não realiza cobrança nem envia dados a uma instituição financeira.

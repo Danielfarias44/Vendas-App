@@ -1,4 +1,4 @@
-// Carrinho: itens do banco (useCarrinho), entrega por CEP (BrasilAPI), total e botão → /checkout.
+// Sacola: itens do banco, consulta de CEP para demonstrar frete e registro local do pedido.
 // Usa tokens de tema compartilhados; estado do carrinho fica nos providers e repositórios.
 // Cupom: vem dos cupons resgatados no Clube Folha (useClubeFolha); o desconto é abatido do total.
 import { Image } from "expo-image";
@@ -23,7 +23,7 @@ import { FOLHAS_POR_COMPRA } from "@/constants/clube-folha";
 import { FRETE_PADRAO, PRAZO_FRETE } from "@/constants/frete";
 import { Cores, Fontes } from "@/constants/tema";
 import { useCarrinho } from "@/context/carrinho-context";
-import { alternarFavorito } from "@/database/favoritos-repository";
+import { alternarFavorito, ehFavorito } from "@/database/favoritos-repository";
 import { useClubeFolha } from "@/context/clube-folha-context";
 import { useUsuario } from "@/context/usuario-context";
 import type { Produto } from '@/types/produto';
@@ -173,7 +173,7 @@ export default function TelaCarrinho() {
   function moverParaFavoritos(produto: Produto) {
     void (async () => {
       try {
-        await alternarFavorito(produto);
+        if (!(await ehFavorito(produto.id))) await alternarFavorito(produto);
         remover(produto.id);
       } catch (e) {
         Alert.alert("Não foi possível guardar", e instanceof Error ? e.message : "Tente novamente.");
@@ -546,7 +546,7 @@ export default function TelaCarrinho() {
               ]}
             >
               <Text style={estilos.textoPrimario}>
-                Continuar para pagamento
+              Continuar para revisar pedido
               </Text>
             </Pressable>
             {!podeContinuar && !consultandoCep ? (
@@ -556,11 +556,7 @@ export default function TelaCarrinho() {
             ) : null}
 
             <Text style={estilos.nota}>
-              Você ganhará {FOLHAS_POR_COMPRA} folhas após a entrega.
-            </Text>
-            <Text style={estilos.nota}>
-              Pagamento protegido. Seu dinheiro fica seguro até a compra ser
-              concluída.
+              Você ganhará {FOLHAS_POR_COMPRA} folhas ao registrar o pedido de demonstração.
             </Text>
           </View>
         </View>

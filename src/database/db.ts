@@ -62,6 +62,12 @@ export async function iniciarBanco(): Promise<void> {
         criado_em TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS estoque_local (
+        produto_id INTEGER PRIMARY KEY,
+        disponivel INTEGER NOT NULL DEFAULT 1,
+        pedido_id TEXT
+      );
+
       CREATE TABLE IF NOT EXISTS rascunhos (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         dados TEXT NOT NULL

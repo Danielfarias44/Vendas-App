@@ -63,7 +63,7 @@ export default function ClubeFolha() {
               const r = await resgatar(cupom);
               Alert.alert(
                 "Cupom resgatado",
-                `Use o código ${r.codigo} no checkout.`,
+                `Use o código ${r.codigo} na sacola antes de registrar um pedido de demonstração.`,
               );
             } catch {
               Alert.alert(

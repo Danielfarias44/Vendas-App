@@ -32,6 +32,6 @@ export const PASSOS = [
 ];
 
 export const REGRAS = [
-  "Folhas válidas por 12 meses. Cupons válidos por 30 dias após o resgate, não cumulativos e aplicáveis apenas ao valor das peças.",
-  "Campanhas concedidas ou devolvidas não geram folhas. Limite de 5 por mês. Reparo: 1 envio aprovado por mês, sujeito a análise.",
+  "No protótipo, as folhas ficam salvas neste dispositivo. Os cupons vencem 30 dias após o resgate e se aplicam ao valor das peças.",
+  "Pedidos e publicações são demonstrações locais. Não há cobrança, entrega, aprovação por equipe ou sincronização entre dispositivos.",
 ];

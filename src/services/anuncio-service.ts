@@ -1,6 +1,7 @@
 // Regras do anúncio em funções puras (sem React, sem banco, sem rede): fáceis de testar.
 import { MAX_MB } from "@/constants/vender";
 import type { DadosAnuncio, ErrosAnuncio, NovoProduto } from "@/types/anuncio";
+import { CATEGORIAS } from '@/features/catalogo/categorias';
 
 export const brl = (valor: number) =>
   `R$ ${valor
@@ -40,7 +41,7 @@ export function montarProduto(d: DadosAnuncio): NovoProduto {
     titulo: d.titulo.trim(),
     descricao: d.descricao.trim(),
     preco: lerPreco(d.precoTexto),
-    categoria: d.categoria,
+    categoria: CATEGORIAS.find((c) => c.nome === d.categoria)?.slug ?? d.categoria,
     thumbnail: d.fotos[0],
     imagens: d.fotos,
   };

@@ -40,19 +40,19 @@ export function AnuncioEtapaDetalhes({ form }: { form: AnuncioForm }) {
       <Campo rotulo="Categoria" erro={erros.categoria}>
         <View style={estilos.chips}>
           {CATEGORIAS.map((c) => {
-            const ativo = dados.categoria === c;
+            const ativo = dados.categoria === c.nome;
             return (
               <Pressable
-                key={c}
+                key={c.slug}
                 accessibilityRole="button"
                 accessibilityState={{ selected: ativo }}
-                onPress={() => atualizar("categoria", c)}
+                onPress={() => atualizar("categoria", c.nome)}
                 style={[estilos.chip, ativo && estilos.chipAtivo]}
               >
                 <Text
                   style={[estilos.chipTexto, ativo && estilos.chipTextoAtivo]}
                 >
-                  {c}
+                  {c.nome}
                 </Text>
               </Pressable>
             );

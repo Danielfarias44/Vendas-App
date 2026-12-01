@@ -33,6 +33,7 @@ type CarrinhoContextType = {
   remover: (produtoId: number) => void;
   alterarQuantidade: (produtoId: number, quantidade: number) => void;
   limpar: () => Promise<void>;
+  sincronizarVazio: () => void;
 };
 
 const CarrinhoContext = createContext<CarrinhoContextType | null>(null);
@@ -86,13 +87,14 @@ export function CarrinhoProvider({ children }: { children: ReactNode }) {
 
   const adicionar = useCallback(
     (produto: Produto) => {
+      if (itens.some((i) => i.produto.id === produto.id)) return;
       setItens((atual) => {
         if (atual.some((i) => i.produto.id === produto.id)) return atual;
         return [...atual, { produto, quantidade: 1 }];
       });
       persistir(() => adicionarItem(produto, 1));
     },
-    [persistir],
+    [itens, persistir],
   );
 
   const remover = useCallback(
@@ -122,6 +124,8 @@ export function CarrinhoProvider({ children }: { children: ReactNode }) {
     try { await limparCarrinho(); } catch (erro) { setItens(await listarItens()); throw erro; }
   }, []);
 
+  const sincronizarVazio = useCallback(() => setItens([]), []);
+
   const total = useMemo(
     () => itens.reduce((soma, i) => soma + i.produto.preco * i.quantidade, 0),
     [itens],
@@ -143,6 +147,7 @@ export function CarrinhoProvider({ children }: { children: ReactNode }) {
       remover,
       alterarQuantidade,
       limpar,
+      sincronizarVazio,
     }),
     [
       itens,
@@ -155,6 +160,7 @@ export function CarrinhoProvider({ children }: { children: ReactNode }) {
       remover,
       alterarQuantidade,
       limpar,
+      sincronizarVazio,
     ],
   );
 

@@ -13,3 +13,7 @@ export async function carregarRascunho(): Promise<DadosAnuncio | null> {
   const linha = await banco.getFirstAsync<{ dados: string }>('SELECT dados FROM rascunhos WHERE id = 1');
   return linha ? JSON.parse(linha.dados) as DadosAnuncio : null;
 }
+
+export async function limparRascunho(): Promise<void> {
+  await obterBanco().runAsync('DELETE FROM rascunhos WHERE id = 1');
+}
