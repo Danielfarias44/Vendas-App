@@ -1,16 +1,16 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { EntradaAnimada } from '@/components/entrada-animada';
 import { EstadoCarregando } from '@/components/estado-carregando';
 import { EstadoErro } from '@/components/estado-erro';
-import { ProdutoCard } from '@/components/produto-card';
 import { Cores, Fontes } from '@/constants/tema';
 import { CabecalhoHome } from '@/features/home/components/cabecalho-home';
 import { CategoriasHome } from '@/features/home/components/categorias-home';
 import { ClubeFolha } from '@/features/home/components/clube-folha';
 import { FaixaProposito } from '@/features/home/components/faixa-proposito';
 import { HeroEditorial } from '@/features/home/components/hero-editorial';
+import { CuradoriaSemanal } from '@/features/home/components/curadoria-semanal';
 import { ManifestoCircular } from '@/features/home/components/manifesto-circular';
 import { RodapeHome } from '@/features/home/components/rodape-home';
 import { useOrientacao } from '@/hooks/use-orientacao';
@@ -33,21 +33,19 @@ export default function TelaInicial() {
   return (
     <View style={estilos.tela}>
       <FlatList
-        data={produtos}
-        keyExtractor={(produto) => String(produto.id)}
-        renderItem={({ item }) => <ProdutoCard produto={item} largura={Math.floor((larguraConteudo - 56) / 2)} />}
-        numColumns={2}
-        columnWrapperStyle={estilos.linhaProdutos}
+        data={temMais && !termo ? [0] : []}
+        renderItem={() => <Pressable style={estilos.carregarMaisBotao} disabled={carregandoMais} onPress={() => void carregarMais()}><Text style={estilos.carregarMaisTexto}>{carregandoMais ? 'Carregando…' : 'Ver mais peças'}</Text></Pressable>}
+        keyExtractor={(item) => String(item)}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={(
           <View>
             <FaixaProposito />
             <CabecalhoHome onBuscar={buscarNoCatalogo} />
-            <EntradaAnimada><HeroEditorial telaLarga={telaLarga} imagem={produtos[0]?.imagens[0] ?? produtos[0]?.thumbnail} descricaoImagem={produtos[0] ? `Imagem de ${produtos[0].titulo}` : undefined} /></EntradaAnimada>
-            <Text style={estilos.tituloCuradoria}>{termo ? `Resultados para “${termo}”` : 'Achados para ficar.'}</Text>
+            <EntradaAnimada><HeroEditorial telaLarga={telaLarga} larguraConteudo={larguraConteudo} imagem={produtos[0]?.imagens[0] ?? produtos[0]?.thumbnail} descricaoImagem={produtos[0] ? `Imagem de ${produtos[0].titulo}` : undefined} /></EntradaAnimada>
             {carregando && produtos.length === 0 ? <EstadoCarregando /> : null}
             {produtos.length === 0 && !carregando && !erro ? <Text style={estilos.vazio}>Nenhuma peça encontrada.</Text> : null}
             {erro && produtos.length === 0 ? <EstadoErro mensagem={erro} onTentarNovamente={() => (termo ? buscarNoCatalogo(termo) : void atualizar())} /> : null}
+            <CuradoriaSemanal produtos={produtos.slice(0, 8)} largura={larguraConteudo} titulo={termo ? `Resultados para “${termo}”` : 'Achados para ficar.'} />
             <CategoriasHome />
             <ManifestoCircular telaLarga={telaLarga} />
             <ClubeFolha />
@@ -56,7 +54,6 @@ export default function TelaInicial() {
         )}
         onEndReached={() => { if (temMais && !termo) void carregarMais(); }}
         onEndReachedThreshold={0.5}
-        ListFooterComponent={carregandoMais ? <View accessibilityLiveRegion="polite" style={estilos.carregandoMais}><ActivityIndicator color={Cores.floresta} /><Text style={estilos.textoCarregando}>Carregando mais peças…</Text></View> : undefined}
         refreshControl={<RefreshControl refreshing={carregando && produtos.length > 0} onRefresh={atualizarCatalogo} tintColor={Cores.floresta} colors={[Cores.floresta]} />}
       />
     </View>
@@ -65,9 +62,7 @@ export default function TelaInicial() {
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: Cores.offWhite },
-  carregandoMais: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  textoCarregando: { color: Cores.textoSecundario, fontFamily: Fontes.texto, fontSize: 14 },
-  tituloCuradoria: { paddingHorizontal: 20, paddingVertical: 18, color: Cores.floresta, fontFamily: Fontes.titulo, fontSize: 28 },
-  linhaProdutos: { paddingHorizontal: 20, gap: 16 },
+  carregarMaisBotao: { alignSelf: 'center', minHeight: 48, justifyContent: 'center', paddingHorizontal: 24, marginVertical: 16, borderWidth: 1, borderColor: Cores.floresta },
+  carregarMaisTexto: { color: Cores.floresta, fontFamily: Fontes.textoSemibold },
   vazio: { paddingHorizontal: 20, paddingVertical: 24, color: Cores.textoSecundario, fontFamily: Fontes.texto, fontSize: 16 },
 });
